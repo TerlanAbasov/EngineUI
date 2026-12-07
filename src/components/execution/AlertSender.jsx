@@ -6,7 +6,7 @@ const nowIso = () => new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
 const initialForm = {
   ticker: "", side: "buy", peerTicker: "", assetClass: "STOCK", strategy: "",
   routing: "", exchange: "SMART", interval: "5", time: nowIso(), timenow: nowIso(),
-  volume: "0", close: "", high: "", low: "", open: "", quote: "USD", base: "",
+  volume: "0", close: "", high: "", low: "", open: "", quote: "USD", base: "", secret: "",
 };
 
 // Mirrors TVAlertDto exactly — this is what /alerts/tv-hook expects (all string fields,
@@ -44,11 +44,13 @@ export default function AlertSender({ onResult }) {
         open: form.open.trim(),
         quote: form.quote.trim() || null,
         base: form.base.trim() || null,
+        secret: form.secret || null,
       };
       const message = await execApi.sendAlert(dto);
       onResult({ label: `Alert ${dto.ticker} (${form.side.toUpperCase()})`, message });
     } catch (e) {
-      onResult({ label: `Alert ${form.ticker}`, message: e.message, ok: false });
+      const message = e.status === 401 ? "Refused: wrong or missing webhook secret" : e.message;
+      onResult({ label: `Alert ${form.ticker}`, message, ok: false });
     } finally {
       setBusy(false);
     }
@@ -61,12 +63,17 @@ export default function AlertSender({ onResult }) {
         Posts directly to <code>/alerts/tv-hook</code>, the same endpoint TradingView's
         webhook calls — useful for testing the strategy pipeline manually. Processing is
         asynchronous: a successful response here only means the alert was accepted and
-        queued, not that it traded. The <b>strategy</b> name must exactly match an
-        existing strategy row in ExecutionEngine's database or the alert fails silently
-        (no strategy list is exposed over HTTP to verify this against).
+        queued, not that it traded — follow it on the Alerts tab. The <b>strategy</b> name must
+        match a strategy on the Strategies tab, and the <b>webhook secret</b> is the one configured
+        in ExecutionEngine (<code>application.security.webhook-secret</code>); it isn't stored here.
       </div>
 
       <div className="form-grid">
+        <div>
+          <label>Webhook secret</label>
+          <input type="password" autoComplete="off" style={{ width: "100%" }} value={form.secret}
+                 onChange={(e) => upd("secret", e.target.value)} />
+        </div>
         <div>
           <label>Ticker</label>
           <input style={{ width: "100%" }} placeholder="AAPL" value={form.ticker}

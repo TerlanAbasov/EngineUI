@@ -1,148 +1,84 @@
 import { useState } from "react";
-import { execApi, IB_ACTIONS, IB_ORDER_TYPES, IB_TIME_IN_FORCE } from "../../api/executionClient";
+import { execApi } from "../../api/executionClient";
+import { usePolling } from "../../hooks/usePolling";
+import { report } from "./common";
 
-const COMMANDS = [
-  ["BUY", "Buy"],
-  ["SELL", "Sell"],
-  ["CLOSE_ALL", "Close all positions"],
-  ["CANCEL_ORDER", "Cancel order"],
-  ["CANCEL_OPEN_ORDERS", "Cancel all open orders"],
-];
-
-// buy()/sell()/closeAllPositions() are currently empty stub methods in both
-// StockTradeExecutor and CryptoTradeExecutor — the request is accepted and dispatched,
-// but no order is actually placed yet. Surfaced here so nobody mistakes "request
-// accepted" for "order placed".
-const STUBBED = new Set(["BUY", "SELL", "CLOSE_ALL"]);
-
-const initialForm = { identifier: "", strategy: "", action: "BUY", quantity: "", orderType: "MKT", limitPrice: "", tif: "DAY" };
-
+// A manual BUY/SELL goes through a strategy exactly like an alert: the strategy decides order type, size
+// (max position amount ÷ price), limit price and the take-profit / stop-loss bracket, and its position rules,
+// status and the kill switches can refuse it. The reference price stands in for the bar's open/high/low/close.
 export default function TradeConsole({ onResult }) {
-  const [command, setCommand] = useState("BUY");
-  const [form, setForm] = useState(initialForm);
+  const { data: strategies } = usePolling(() => execApi.strategies(false), 0);
+  const [form, setForm] = useState({ strategy: "", symbol: "", side: "BUY", price: "" });
+  const [cancelId, setCancelId] = useState("");
   const [busy, setBusy] = useState(false);
   const upd = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const active = (strategies || []).filter((s) => s.status !== "DELETED");
+  const ready = form.strategy && form.symbol.trim() && Number(form.price) > 0;
 
-  const needsSymbol = command === "BUY" || command === "SELL" || command === "CANCEL_ORDER";
-  const needsOrderFields = command === "BUY" || command === "SELL";
-  const symbolOptional = command === "CLOSE_ALL";
-  const isDestructive = command === "CLOSE_ALL" || command === "CANCEL_OPEN_ORDERS" || command === "CANCEL_ORDER";
-
-  const baseLabel = COMMANDS.find(([id]) => id === command)?.[1] || command;
-  // Log label — includes the symbol/id when one was given, for a legible activity log.
-  const label = () => {
-    if ((command === "BUY" || command === "SELL" || command === "CANCEL_ORDER") && form.identifier.trim()) {
-      return `${baseLabel} ${form.identifier.trim()}`;
-    }
-    return baseLabel;
+  const send = async () => {
+    const strategy = active.find((s) => s.name === form.strategy);
+    const qty = strategy ? Math.floor(Number(strategy.maxPositionAmount) / Number(form.price)) : "?";
+    if (!window.confirm(`${form.side} ${form.symbol} via strategy "${form.strategy}" at reference price ${form.price} `
+      + `(about ${qty} shares when opening) on the live paper account?`)) return;
+    setBusy(true);
+    const price = Number(form.price);
+    await report(onResult, `${form.side} ${form.symbol.trim()} (${form.strategy})`, () => execApi.sendCommand({
+      command: form.side, action: form.side, identifier: form.symbol.trim(), strategy: form.strategy,
+      open: price, high: price, low: price, close: price,
+    }));
+    setBusy(false);
   };
 
-  const submit = async () => {
-    if (needsSymbol && command !== "CANCEL_ORDER" && !form.identifier.trim()) return;
-    if (command === "CANCEL_ORDER" && !form.identifier.trim()) return;
-
-    if (isDestructive) {
-      const what =
-        command === "CLOSE_ALL" ? `close ${form.identifier.trim() ? `the ${form.identifier.trim()} position` : "ALL open positions"}`
-          : command === "CANCEL_OPEN_ORDERS" ? "cancel ALL open orders"
-            : `cancel order/orders for "${form.identifier.trim()}"`;
-      if (!window.confirm(`This will ${what} on the live paper account. Continue?`)) return;
-    }
-
-    setBusy(true);
-    try {
-      const dto = { command };
-      if (needsSymbol || symbolOptional) dto.identifier = form.identifier.trim() || null;
-      if (needsOrderFields) {
-        dto.action = form.action;
-        dto.orderType = form.orderType;
-        dto.tif = form.tif;
-        if (form.strategy.trim()) dto.strategy = form.strategy.trim();
-        if (form.quantity !== "") dto.quantity = Number(form.quantity);
-        if (form.orderType === "LMT" && form.limitPrice !== "") dto.limitPrice = Number(form.limitPrice);
-      }
-      const message = await execApi.sendCommand(dto);
-      onResult({ label: label(), message });
-    } catch (e) {
-      onResult({ label: label(), message: e.message, ok: false });
-    } finally {
-      setBusy(false);
-    }
+  const cancel = async () => {
+    const id = cancelId.trim();
+    if (!id || !window.confirm(`Cancel working order(s) for "${id}"?`)) return;
+    await report(onResult, `Cancel ${id}`, () => execApi.sendCommand({ command: "CANCEL_ORDER", identifier: id }));
+    setCancelId("");
   };
 
   return (
-    <div className="panel">
-      <h3 style={{ marginTop: 0 }}>Trade Console</h3>
-      {STUBBED.has(command) && (
-        <div className="banner warn">
-          ⚠ Not yet implemented on the backend — <code>buy()</code> / <code>sell()</code> /
-          <code>closeAllPositions()</code> are stub methods today. This request will be
-          accepted and logged, but no order will actually be placed until that logic is
-          built.
+    <div style={{ display: "grid", gap: 14 }}>
+      <div className="panel">
+        <h3 style={{ marginTop: 0 }}>Manual trade</h3>
+        <div className="muted" style={{ fontSize: 12, marginBottom: 10 }}>
+          Sent through a strategy, like an alert: it sizes the order, picks the order type and adds the take-profit /
+          stop-loss bracket. Opening needs a flat position; closing sells/buys back the whole position.
         </div>
-      )}
-
-      <div className="form-grid">
-        <div>
-          <label>Command</label>
-          <select value={command} onChange={(e) => setCommand(e.target.value)} style={{ width: "100%" }}>
-            {COMMANDS.map(([id, l]) => <option key={id} value={id}>{l}</option>)}
-          </select>
-        </div>
-
-        {(needsSymbol || symbolOptional) && (
+        <div className="form-grid">
           <div>
-            <label>
-              {command === "CANCEL_ORDER" ? "Order ID or symbol" : "Symbol"}
-              {symbolOptional && <span className="muted" style={{ textTransform: "none" }}> (optional — blank = all)</span>}
-            </label>
-            <input style={{ width: "100%" }} placeholder={command === "CANCEL_ORDER" ? "e.g. 1007 or AAPL" : "e.g. AAPL"}
-                   value={form.identifier} onChange={(e) => upd("identifier", e.target.value.toUpperCase())} />
+            <label>Strategy</label>
+            <select value={form.strategy} onChange={(e) => upd("strategy", e.target.value)} style={{ width: "100%" }}>
+              <option value="">choose…</option>
+              {active.map((s) => <option key={s.id} value={s.name} disabled={s.status !== "ACTIVE"}>{s.name}{s.status !== "ACTIVE" ? ` (${s.status.toLowerCase()})` : ""}</option>)}
+            </select>
           </div>
-        )}
-
-        {needsOrderFields && (
-          <>
-            <div>
-              <label>Strategy <span className="muted" style={{ textTransform: "none" }}>(optional)</span></label>
-              <input style={{ width: "100%" }} value={form.strategy} onChange={(e) => upd("strategy", e.target.value)} />
-            </div>
-            <div>
-              <label>Side</label>
-              <select value={form.action} onChange={(e) => upd("action", e.target.value)} style={{ width: "100%" }}>
-                {IB_ACTIONS.map((a) => <option key={a} value={a}>{a}</option>)}
-              </select>
-            </div>
-            <div>
-              <label>Quantity</label>
-              <input type="number" step="any" style={{ width: "100%" }} value={form.quantity} onChange={(e) => upd("quantity", e.target.value)} />
-            </div>
-            <div>
-              <label>Order type</label>
-              <select value={form.orderType} onChange={(e) => upd("orderType", e.target.value)} style={{ width: "100%" }}>
-                {IB_ORDER_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-              </select>
-            </div>
-            {form.orderType === "LMT" && (
-              <div>
-                <label>Limit price</label>
-                <input type="number" step="any" style={{ width: "100%" }} value={form.limitPrice} onChange={(e) => upd("limitPrice", e.target.value)} />
-              </div>
-            )}
-            <div>
-              <label>Time in force</label>
-              <select value={form.tif} onChange={(e) => upd("tif", e.target.value)} style={{ width: "100%" }}>
-                {IB_TIME_IN_FORCE.map((t) => <option key={t} value={t}>{t}</option>)}
-              </select>
-            </div>
-          </>
-        )}
-
-        <div>
-          <button disabled={busy || (needsSymbol && command !== "CANCEL_ORDER" && !form.identifier.trim()) || (command === "CANCEL_ORDER" && !form.identifier.trim())}
-                  onClick={submit} style={{ width: "100%" }}>
-            {busy ? "Sending…" : baseLabel}
-          </button>
+          <div>
+            <label>Symbol</label>
+            <input style={{ width: "100%" }} placeholder="e.g. AAPL" value={form.symbol} onChange={(e) => upd("symbol", e.target.value.toUpperCase())} />
+          </div>
+          <div>
+            <label>Side</label>
+            <select value={form.side} onChange={(e) => upd("side", e.target.value)} style={{ width: "100%" }}>
+              <option>BUY</option><option>SELL</option>
+            </select>
+          </div>
+          <div>
+            <label>Reference price</label>
+            <input type="number" step="any" style={{ width: "100%" }} value={form.price} onChange={(e) => upd("price", e.target.value)} />
+          </div>
+          <div>
+            <button disabled={busy || !ready} onClick={send} style={{ width: "100%" }}>{busy ? "Sending…" : `${form.side} ${form.symbol || ""}`}</button>
+          </div>
+        </div>
+      </div>
+      <div className="panel">
+        <h3 style={{ marginTop: 0 }}>Cancel orders</h3>
+        <div className="form-grid">
+          <div>
+            <label>Order id or symbol</label>
+            <input style={{ width: "100%" }} placeholder="e.g. 1007 or AAPL" value={cancelId} onChange={(e) => setCancelId(e.target.value.toUpperCase())} />
+          </div>
+          <div><button className="secondary danger" disabled={!cancelId.trim()} onClick={cancel} style={{ width: "100%" }}>Cancel</button></div>
         </div>
       </div>
     </div>

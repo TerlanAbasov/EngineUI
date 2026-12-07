@@ -37,13 +37,16 @@ npm run build      # production bundle in dist/
 - **Auto Trading** — the on/off switch for the job that sends ExecutionEngine a BUY / SELL whenever
   a strategy turns LONG or SHORT on a completed bar (each in its own timeframe, for the whole Universe
   or a chosen list); quantity and order settings, and the log of every command with ExecutionEngine's answer.
-- **Execution** — a command console for ExecutionEngine itself (paper account
-  `DU8704817`): manual trade commands (buy/sell/close-all/cancel), account &amp;
-  PnL/positions requests, a raw TradingView-alert sender, and engine start/stop/
-  restart. ExecutionEngine currently exposes only two endpoints — `POST
-  /trades/command` and `POST /alerts/tv-hook` — neither returns structured data
-  (results go to Telegram), so this tab is a command console, not a live dashboard;
-  see `src/components/execution/`.
+- **Execution** — manages ExecutionEngine itself (paper account `DU8704817`), with the same login
+  (ExecutionEngine checks the token against DecisionEngine's users and logs who did what):
+  a live **Dashboard** (connection, positions with PnL and per-symbol close, account summary,
+  order updates over server-sent events), **Orders** / executions with filters and cancel,
+  TradingView **Alerts** with retry, **Strategies** (create, edit, stop/activate, delete, stats),
+  **Risk** kill switches (global / strategy / symbol, automatic limits, “Stop all trading”),
+  a manual **Trade** form that goes through a strategy, Telegram report commands, a test-alert
+  sender (needs the webhook secret) and engine start/stop/restart. Changing strategies or kill
+  switches, close-all, cancel-all and engine control need the ADMIN role. See
+  `src/components/execution/`.
 
 All timestamps from the backend are ISO-8601 instants (since the
 bar-interval-timestamps migration) and are rendered as calendar dates, with the

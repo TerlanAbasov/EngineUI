@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { execApi } from "../../api/executionClient";
+import { report } from "./common";
 
 // Simple no-argument commands, grouped for the grid below.
 const GROUPS = [
   ["Positions", [
-    ["POSITIONS", "Send positions", "Push current open positions to Telegram."],
+    ["POSITIONS", "Send positions", "Push current open positions to Telegram (the dashboard shows them live)."],
     ["SYNC_POSITIONS", "Sync positions", "Re-sync the local position cache from IB."],
   ]],
   ["PnL", [
@@ -30,11 +31,8 @@ export default function AccountConsole({ onResult }) {
   const run = async (command, label) => {
     setBusy(command);
     try {
-      const message = await execApi.sendCommand({ command });
-      onResult({ label, message });
-    } catch (e) {
-      onResult({ label, message: e.message, ok: false });
-    } finally {
+      await report(onResult, label, () => execApi.sendCommand({ command }));
+    } catch (_) { /* reported */ } finally {
       setBusy(null);
     }
   };
@@ -43,10 +41,8 @@ export default function AccountConsole({ onResult }) {
     if (!reqId.trim()) return;
     setPnlBusy(true);
     try {
-      const message = await execApi.sendCommand({ command: "PNL_SINGLE", identifier: reqId.trim() });
-      onResult({ label: `PnL single #${reqId.trim()}`, message });
-    } catch (e) {
-      onResult({ label: `PnL single #${reqId.trim()}`, message: e.message, ok: false });
+      await report(onResult, `PnL single #${reqId.trim()}`,
+        () => execApi.sendCommand({ command: "PNL_SINGLE", identifier: reqId.trim() }));
     } finally {
       setPnlBusy(false);
     }
@@ -56,8 +52,8 @@ export default function AccountConsole({ onResult }) {
     <div className="panel">
       <h3 style={{ marginTop: 0 }}>Account &amp; Data</h3>
       <p className="muted" style={{ marginTop: 0 }}>
-        These trigger the same requests the Telegram bot's commands do — results are
-        delivered to Telegram, this just confirms the request was accepted.
+        These trigger the same requests the Telegram bot's commands do; their results go to
+        Telegram. Positions, PnL and the account summary are also shown live on the Dashboard.
       </p>
 
       {GROUPS.map(([group, items]) => (
