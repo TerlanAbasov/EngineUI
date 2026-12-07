@@ -8,20 +8,11 @@ import Scanner from "./components/Scanner";
 import ChartView from "./components/ChartView";
 import ExecutionConsole from "./components/execution/ExecutionConsole";
 import AutoTrading from "./components/AutoTrading";
+import AccountPanel from "./components/AccountPanel";
+import { LOGO } from "./components/brand";
+import { useAuth } from "./context/AuthContext";
 
 const ICON_PROPS = { width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round", strokeLinejoin: "round" };
-
-// Brand mark: a ring (the "engine") enclosing an ascending bar series (the "quant").
-// Kept as one glyph, distinct from the nav icons, so it reads as a logo rather than
-// another tab icon.
-const LOGO = (
-  <svg width="21" height="21" viewBox="0 0 24 24" fill="none">
-    <circle cx="12" cy="12" r="7.4" stroke="currentColor" strokeWidth="1.8" />
-    <rect x="8.4" y="12.4" width="1.8" height="3.2" rx="0.9" fill="currentColor" />
-    <rect x="11.1" y="9.6" width="1.8" height="6" rx="0.9" fill="currentColor" />
-    <rect x="13.8" y="7.4" width="1.8" height="8.2" rx="0.9" fill="currentColor" />
-  </svg>
-);
 
 const ICONS = {
   backtest: (
@@ -45,6 +36,9 @@ const ICONS = {
   autotrade: (
     <svg {...ICON_PROPS}><path d="M4 12l16-8-6 16-3-7-7-1z" /><path d="M11 13l9-9" /></svg>
   ),
+  account: (
+    <svg {...ICON_PROPS}><circle cx="12" cy="8.5" r="4" /><path d="M4.5 20.5c1.2-3.8 4-5.6 7.5-5.6s6.3 1.8 7.5 5.6" /></svg>
+  ),
 };
 
 // [id, label, group] — group renders as a small heading above the first tab in it.
@@ -56,12 +50,14 @@ const TABS = [
   ["strategies", "Strategies", "Research"],
   ["universe", "Universe", "Research"],
   ["scanner", "Scanner", "Research"],
+  ["account", "Account", "Settings"],
 ];
 
 export default function App() {
   const [tab, setTab] = useState("autotrade");
   const [source, setSource] = useState(null);
   const { job, running, pendingOutcome } = useBacktestJob();
+  const { user, isAdmin, logout } = useAuth();
 
   useEffect(() => { api.source().then((s) => setSource(s.source)).catch(() => {}); }, []);
 
@@ -77,9 +73,17 @@ export default function App() {
             <div className="tagline">Research &amp; execution platform</div>
           </div>
         </div>
-        <div className="status-pill" title="Active market data source">
-          <span className={`status-dot ${source ? "on" : ""}`} />
-          {source || "connecting…"}
+        <div className="header-right">
+          <div className="status-pill" title="Active market data source">
+            <span className={`status-dot ${source ? "on" : ""}`} />
+            {source || "connecting…"}
+          </div>
+          <div className="status-pill user-pill" title={isAdmin ? "Administrator" : "User"}>
+            {ICONS.account}
+            {user.username}
+            {isAdmin && <span className="muted">· admin</span>}
+          </div>
+          <button className="secondary xs" onClick={logout}>Log out</button>
         </div>
       </div>
 
@@ -119,6 +123,7 @@ export default function App() {
           {tab === "scanner" && <Scanner />}
           {tab === "autotrade" && <AutoTrading />}
           {tab === "execution" && <ExecutionConsole />}
+          {tab === "account" && <AccountPanel />}
         </div>
       </div>
     </div>
