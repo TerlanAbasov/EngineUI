@@ -4,9 +4,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 export function StatusPill({ value }) {
   if (!value) return null;
   const v = String(value).toUpperCase();
-  const tone = ["FILLED", "COMPLETED", "SENT"].includes(v) ? "good"
-    : ["REJECTED", "FAILED"].includes(v) ? "bad"
-      : ["CANCELED", "PARTIAL", "SKIPPED", "PENDING"].includes(v) ? "warn" : "neutral";
+  const tone = ["FILLED", "COMPLETED", "SENT", "ACCEPTED", "ACTIVE", "PROCESSED"].includes(v) ? "good"
+    : ["REJECTED", "FAILED", "INACTIVE", "BLOCKING", "DELETED"].includes(v) ? "bad"
+      : ["CANCELED", "CANCELLED", "APICANCELLED", "PARTIAL", "SKIPPED", "PENDING", "STOPPED", "SUBMITTED",
+        "PRESUBMITTED", "APIPENDING", "PENDINGSUBMIT", "PENDINGCANCEL", "RECEIVED", "IN_PROCESS"].includes(v) ? "warn"
+        : v.startsWith("ACTIVE (") ? "warn" : "neutral";
   return <span className={`pill ${tone}`}>{v.replace("_", " ")}</span>;
 }
 

@@ -144,7 +144,7 @@ export default function StrategyDetail({ strat, onSaved }) {
   const cell = { padding: "2px 6px" };
 
   return (
-    <div style={{ padding: "12px 4px", display: "grid", gap: 16 }}>
+    <div style={{ padding: "12px 4px", display: "grid", gap: 16, gridTemplateColumns: "minmax(0, 1fr)" }}>
       {err && <div className="neg">{err}</div>}
       {msg && <div className="pos">{msg}</div>}
 
