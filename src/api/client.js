@@ -1,3 +1,5 @@
+import { authHeader, clearSession } from "./session";
+
 const BASE = import.meta.env.VITE_API_BASE || "";
 
 // The Error a failed response becomes: its message is the server's, and `status` / `body` let callers tell
@@ -19,20 +21,32 @@ async function httpError(res) {
   return err;
 }
 
+// A 401 means the token is missing, expired or no longer accepted: drop the session so the app shows the login
+// page. Not for the login call itself, whose 401 just means a wrong password.
+function onUnauthorized(res, path) {
+  if (res.status === 401 && path !== "/auth/login") clearSession("expired");
+}
+
 async function req(path, opts = {}) {
   const res = await fetch(`${BASE}/api${path}`, {
-    headers: { "Content-Type": "application/json" },
     ...opts,
+    headers: { "Content-Type": "application/json", ...authHeader(), ...opts.headers },
   });
-  if (!res.ok) throw await httpError(res);
+  if (!res.ok) {
+    onUnauthorized(res, path);
+    throw await httpError(res);
+  }
   const text = await res.text();
   return text ? JSON.parse(text) : null;
 }
 
 // A file the server sends as an attachment: { blob, filename } (the name the server chose, else `fallbackName`).
 async function download(path, fallbackName) {
-  const res = await fetch(`${BASE}/api${path}`);
-  if (!res.ok) throw await httpError(res);
+  const res = await fetch(`${BASE}/api${path}`, { headers: authHeader() });
+  if (!res.ok) {
+    onUnauthorized(res, path);
+    throw await httpError(res);
+  }
   const named = /filename="?([^";]+)"?/.exec(res.headers.get("Content-Disposition") || "");
   return { blob: await res.blob(), filename: named ? named[1] : fallbackName };
 }
@@ -45,6 +59,19 @@ const queryString = (params) => {
 };
 
 export const api = {
+  // Auth — /api/auth/* (login is the only call that works without a token) and the ADMIN-only /api/users/*
+  login: (username, password) => req("/auth/login", { method: "POST", body: JSON.stringify({ username, password }) }),
+  me: () => req("/auth/me"),
+  changePassword: (currentPassword, newPassword) =>
+    req("/auth/password", { method: "POST", body: JSON.stringify({ currentPassword, newPassword }) }),
+  users: () => req("/users"),
+  // { username, password, role: "ADMIN"|"USER" }
+  createUser: (user) => req("/users", { method: "POST", body: JSON.stringify(user) }),
+  setUserEnabled: (username, enabled) =>
+    req(`/users/${encodeURIComponent(username)}/enabled?enabled=${enabled}`, { method: "PUT" }),
+  resetUserPassword: (username, password) =>
+    req(`/users/${encodeURIComponent(username)}/password`, { method: "PUT", body: JSON.stringify({ password }) }),
+
   strategies: (opts = {}) => req(`/strategies${opts.includeArchived ? "?includeArchived=true" : ""}`),
   strategy: (name) => req(`/strategies/${encodeURIComponent(name)}`),
   setEnabled: (name, enabled) =>
