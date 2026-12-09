@@ -111,6 +111,8 @@ export const execApi = {
   // orders, fills, alerts
   orders: (params) => get(`/orders${qs(params)}`),
   order: (id) => get(`/orders/${id}`),
+  // { symbol, side: BUY|SELL, quantity, orderType: MKT|LMT|STP|STP_LMT, limitPrice?, stopPrice?, tif?, strategy? }
+  placeOrder: (body) => post("/orders", body),
   cancelOrder: (brokerOrderId) => post(`/orders/${brokerOrderId}/cancel`),
   cancelOpenOrders: () => post("/orders/cancel-open"),
   executions: (params) => get(`/executions${qs(params)}`),
@@ -143,6 +145,9 @@ export const execApi = {
 
 // Values ExecutionEngine's enums accept (Jackson matches enum names case-sensitively).
 export const IB_ORDER_TYPES = ["MKT", "LMT", "STP", "STP_LMT", "TRAIL", "MOC", "LOC"];
+// What a manual order (POST /orders) accepts.
+export const MANUAL_ORDER_TYPES = ["MKT", "LMT", "STP", "STP_LMT"];
+export const MANUAL_TIF = ["DAY", "GTC", "IOC", "OPG", "FOK"];
 export const POSITION_TYPES = ["LONG", "LONG_DAY", "SHORT", "LONG_SHORT"];
 export const STRATEGY_TYPES = ["ALERT", "COMMAND", "AGENT"];
 export const ORDER_STATUSES = ["ApiPending", "PendingSubmit", "PreSubmitted", "Submitted", "Filled", "Cancelled",
