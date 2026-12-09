@@ -46,7 +46,7 @@ export default function Dashboard({ onResult }) {
   };
 
   return (
-    <div style={{ display: "grid", gap: 14 }}>
+    <div style={{ display: "grid", gap: 14, gridTemplateColumns: "minmax(0, 1fr)" }}>
       {status?.tradingBlocked && (
         <div className="banner danger">
           <b>Trading is blocked.</b> {status.blockingKillSwitches.join(" · ")} — see the Risk tab.

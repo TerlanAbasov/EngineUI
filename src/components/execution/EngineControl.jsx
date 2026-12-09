@@ -34,7 +34,7 @@ export default function EngineControl({ onResult }) {
         These run real <code>systemctl</code> commands on the ExecutionEngine host.
         <b> Stop / Restart interrupt live order management</b> until the engine is back.
       </div>
-      <div className="danger-zone" style={{ display: "grid", gap: 14 }}>
+      <div className="danger-zone" style={{ display: "grid", gap: 14, gridTemplateColumns: "minmax(0, 1fr)" }}>
         {ACTIONS.map(([key, label, phrase, guarded, action]) => {
           const typed = confirmText[key] || "";
           const ready = !guarded || typed.trim().toLowerCase() === phrase;

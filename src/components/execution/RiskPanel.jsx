@@ -108,7 +108,7 @@ export default function RiskPanel({ onResult }) {
     scheduledStart: k.scheduledStart ? k.scheduledStart.slice(0, 5) : "", scheduledEnd: k.scheduledEnd ? k.scheduledEnd.slice(0, 5) : "" });
 
   return (
-    <div style={{ display: "grid", gap: 14 }}>
+    <div style={{ display: "grid", gap: 14, gridTemplateColumns: "minmax(0, 1fr)" }}>
       {editing && <KillSwitchForm initial={editing} onSave={save} onCancel={() => setEditing(null)} />}
       <div className="panel">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>

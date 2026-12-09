@@ -53,11 +53,20 @@ const TABS = [
   ["account", "Account", "Settings"],
 ];
 
+// Phones: these sit in the bottom bar; everything else (and log out) is under "More".
+const MOBILE_BAR = ["autotrade", "execution", "scanner", "chart"];
+const MORE_ICON = (
+  <svg {...ICON_PROPS}><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" /><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none" /></svg>
+);
+
 export default function App() {
   const [tab, setTab] = useState("autotrade");
   const [source, setSource] = useState(null);
   const { job, running, pendingOutcome } = useBacktestJob();
   const { user, isAdmin, logout } = useAuth();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const labelOf = (id) => TABS.find(([t]) => t === id)?.[1] || id;
+  const go = (id) => { setTab(id); setMoreOpen(false); window.scrollTo(0, 0); };
 
   useEffect(() => { api.source().then((s) => setSource(s.source)).catch(() => {}); }, []);
 
@@ -78,12 +87,12 @@ export default function App() {
             <span className={`status-dot ${source ? "on" : ""}`} />
             {source || "connecting…"}
           </div>
-          <div className="status-pill user-pill" title={isAdmin ? "Administrator" : "User"}>
+          <div className="status-pill user-pill hide-mobile" title={isAdmin ? "Administrator" : "User"}>
             {ICONS.account}
             {user.username}
             {isAdmin && <span className="muted">· admin</span>}
           </div>
-          <button className="secondary xs" onClick={logout}>Log out</button>
+          <button className="secondary xs hide-mobile" onClick={logout}>Log out</button>
         </div>
       </div>
 
@@ -126,6 +135,41 @@ export default function App() {
           {tab === "account" && <AccountPanel />}
         </div>
       </div>
+
+      {/* Phones only (CSS): bottom tab bar + "More" sheet */}
+      <nav className="mobile-nav" aria-label="Sections">
+        {MOBILE_BAR.map((id) => (
+          <button key={id} className={`mobile-nav-item ${tab === id && !moreOpen ? "active" : ""}`} onClick={() => go(id)}>
+            {ICONS[id]}
+            <span>{labelOf(id)}</span>
+          </button>
+        ))}
+        <button className={`mobile-nav-item ${moreOpen || !MOBILE_BAR.includes(tab) ? "active" : ""}`}
+                onClick={() => setMoreOpen((o) => !o)}>
+          {MORE_ICON}
+          <span>{!moreOpen && !MOBILE_BAR.includes(tab) ? labelOf(tab) : "More"}</span>
+          {running && <span className="mobile-nav-badge">{job.percent}%</span>}
+        </button>
+      </nav>
+
+      {moreOpen && (
+        <div className="mobile-sheet-backdrop" onClick={() => setMoreOpen(false)}>
+          <div className="mobile-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="All sections">
+            <div className="mobile-sheet-user">
+              {ICONS.account}
+              <span><b>{user.username}</b>{isAdmin && <span className="muted"> · admin</span>}</span>
+              <button className="secondary xs" style={{ marginLeft: "auto" }} onClick={logout}>Log out</button>
+            </div>
+            {TABS.filter(([id]) => !MOBILE_BAR.includes(id)).map(([id, label]) => (
+              <button key={id} className={`mobile-sheet-item ${tab === id ? "active" : ""}`} onClick={() => go(id)}>
+                {ICONS[id]}
+                <span>{label}</span>
+                {id === "backtest" && running && <span className="tab-badge">{job.percent}%</span>}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
