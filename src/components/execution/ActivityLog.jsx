@@ -1,10 +1,5 @@
 const fmtTime = (d) => d.toLocaleTimeString([], { hour12: false });
 
-// ExecutionEngine's /trades/command endpoint always answers 200 — even when the
-// dispatcher caught an internal error — and signals failure only via a "❌"-prefixed
-// message body. Detect that here so the log can still show it as an error.
-const isErrorMessage = (msg) => typeof msg === "string" && msg.trim().startsWith("❌");
-
 export default function ActivityLog({ entries, onClear }) {
   return (
     <div className="panel" style={{ position: "sticky", top: 20 }}>
@@ -17,14 +12,14 @@ export default function ActivityLog({ entries, onClear }) {
       ) : (
         <div className="log-list" style={{ maxHeight: 560 }}>
           {entries.map((e) => {
-            const failed = e.ok === false || isErrorMessage(e.message);
+            const failed = e.ok === false;
             return (
               <div key={e.id} className={`log-entry ${failed ? "err" : ""}`}>
                 <div className="log-head">
                   <span>{e.label}</span>
                   <span>{fmtTime(e.time)}</span>
                 </div>
-                <div className={`log-msg ${failed ? "neg" : ""}`}>{e.message}</div>
+                <div className={`log-msg ${failed ? "neg" : ""}`} style={{ whiteSpace: "pre-wrap" }}>{e.message}</div>
               </div>
             );
           })}
