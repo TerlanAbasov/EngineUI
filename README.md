@@ -61,3 +61,11 @@ docker build -t engineui .
 
 For the full stack (Postgres + backend + frontend) use the `docker-compose.yml` in
 the DecisionEngine repo.
+
+## On a phone
+
+The UI adapts below 760px wide: a bottom tab bar (Auto Trading, Execution, Scanner, Chart, More), two-column
+forms, sideways-scrolling sub-tabs and tables, and 16px inputs so iOS doesn't zoom. To use it like an app on an
+iPhone, open it in Safari → Share → **Add to Home Screen**: it then starts full screen with its own icon and
+keeps you logged in. Icons and `manifest.webmanifest` are in `public/`.
+
