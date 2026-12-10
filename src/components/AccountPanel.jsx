@@ -48,7 +48,70 @@ function ChangePassword() {
   );
 }
 
-/** ADMIN only: every account, add one, enable/disable, reset a password. */
+/**
+ * Link this account to DecisionEngine's Telegram bot: get a one-time code (10 minutes) and send it to the bot as /link CODE.
+ * The bot only obeys linked accounts.
+ */
+function TelegramLink() {
+  const [linked, setLinked] = useState(null);   // null while loading
+  const [code, setCode] = useState(null);       // { code, expiresAt, botUsername }
+  const [err, setErr] = useState(null);
+  const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = () => api.me().then((me) => setLinked(!!me.telegramLinked)).catch((e) => setErr(e.message));
+  useEffect(() => { load(); }, []);
+
+  const getCode = async () => {
+    setBusy(true); setErr(null); setMsg(null);
+    try { setCode(await api.telegramLinkCode()); } catch (ex) { setErr(ex.message); } finally { setBusy(false); }
+  };
+
+  const unlink = async () => {
+    if (!window.confirm("Unlink your Telegram account? The bot will stop taking your commands.")) return;
+    setBusy(true); setErr(null); setMsg(null);
+    try { await api.unlinkTelegram(); setCode(null); setMsg("Telegram unlinked."); await load(); }
+    catch (ex) { setErr(ex.message); } finally { setBusy(false); }
+  };
+
+  const copy = (text) => navigator.clipboard?.writeText(text).then(() => setMsg("Copied."), () => {});
+  const command = code ? `/link ${code.code}` : "";
+  const bot = code?.botUsername ? code.botUsername.replace(/^@/, "") : "";
+
+  return (
+    <div className="panel">
+      <h2 style={{ marginTop: 0 }}>Telegram</h2>
+      <p className="muted" style={{ marginTop: 0, fontSize: 13 }}>
+        DecisionEngine's bot sends alerts (auto-trade commands, backtests, signals) and takes commands
+        such as <code>/status</code> or <code>/autotrade off</code> — only from linked accounts.
+      </p>
+      {linked === null ? <div className="spinner">Loading…</div> : (
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <span className={`pill ${linked ? "good" : "neutral"}`}>{linked ? "LINKED" : "NOT LINKED"}</span>
+          <button className={linked ? "secondary xs" : "xs"} disabled={busy} onClick={getCode}>
+            {linked ? "Link a different Telegram account" : "Get link code"}
+          </button>
+          {linked && <button className="secondary xs" disabled={busy} onClick={unlink}>Unlink</button>}
+        </div>
+      )}
+      {code && (
+        <div className="banner" style={{ marginTop: 12, marginBottom: 0 }}>
+          Send this to {bot ? <a href={`https://t.me/${bot}`} target="_blank" rel="noreferrer">@{bot}</a> : "the DecisionEngine bot"}{" "}
+          within 10 minutes (until {fmt(code.expiresAt)}):
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 8 }}>
+            <code style={{ fontSize: 15 }}>{command}</code>
+            <button className="secondary xs" onClick={() => copy(command)}>Copy</button>
+            <button className="secondary xs" onClick={() => { setCode(null); load(); }}>Done</button>
+          </div>
+        </div>
+      )}
+      {err && <div className="neg" style={{ marginTop: 10 }}>{err}</div>}
+      {msg && <div className="pos" style={{ marginTop: 10 }}>{msg}</div>}
+    </div>
+  );
+}
+
+/** ADMIN only: every account, add one, enable/disable, reset a password, unlink Telegram. */
 function Users() {
   const { user } = useAuth();
   const [users, setUsers] = useState([]);
@@ -102,7 +165,7 @@ function Users() {
       <div className="table-scroll">
         <table>
           <thead>
-            <tr><th>User</th><th>Role</th><th>Status</th><th>Created</th><th>Last login</th><th /></tr>
+            <tr><th>User</th><th>Role</th><th>Status</th><th>Telegram</th><th>Created</th><th>Last login</th><th /></tr>
           </thead>
           <tbody>
             {users.map((u) => (
@@ -110,6 +173,7 @@ function Users() {
                 <td>{u.username}{u.username === user.username && <span className="muted"> (you)</span>}</td>
                 <td>{u.role}</td>
                 <td><span className={`pill ${u.enabled ? "good" : "bad"}`}>{u.enabled ? "ENABLED" : "DISABLED"}</span></td>
+                <td>{u.telegramLinked ? "✓" : <span className="muted">—</span>}</td>
                 <td>{fmt(u.createdAt)}</td>
                 <td>{fmt(u.lastLoginAt)}</td>
                 <td style={{ whiteSpace: "nowrap" }}>
@@ -119,6 +183,13 @@ function Users() {
                             `User ${u.username} ${u.enabled ? "disabled" : "enabled"}.`)}>
                     {u.enabled ? "Disable" : "Enable"}
                   </button>
+                  {u.telegramLinked && (
+                    <>{" "}<button className="secondary xs" disabled={busy}
+                                    onClick={() => window.confirm(`Unlink Telegram from ${u.username}?`)
+                                      && run(() => api.unlinkUserTelegram(u.username), `Telegram unlinked from ${u.username}.`)}>
+                      Unlink Telegram
+                    </button></>
+                  )}
                 </td>
               </tr>
             ))}
@@ -138,6 +209,7 @@ export default function AccountPanel() {
         <div className="muted" style={{ fontSize: 13 }}>Signed in as <b style={{ color: "var(--ink)" }}>{user.username}</b> · {user.role}</div>
       </div>
       <ChangePassword />
+      <TelegramLink />
       {isAdmin && <Users />}
     </>
   );

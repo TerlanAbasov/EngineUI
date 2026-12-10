@@ -71,6 +71,10 @@ export const api = {
     req(`/users/${encodeURIComponent(username)}/enabled?enabled=${enabled}`, { method: "PUT" }),
   resetUserPassword: (username, password) =>
     req(`/users/${encodeURIComponent(username)}/password`, { method: "PUT", body: JSON.stringify({ password }) }),
+  // Telegram: a one-time code to send DecisionEngine's bot as /link CODE -> { code, expiresAt, botUsername }
+  telegramLinkCode: () => req("/auth/telegram/link-code", { method: "POST" }),
+  unlinkTelegram: () => req("/auth/telegram", { method: "DELETE" }),
+  unlinkUserTelegram: (username) => req(`/users/${encodeURIComponent(username)}/telegram`, { method: "DELETE" }),
 
   strategies: (opts = {}) => req(`/strategies${opts.includeArchived ? "?includeArchived=true" : ""}`),
   strategy: (name) => req(`/strategies/${encodeURIComponent(name)}`),
