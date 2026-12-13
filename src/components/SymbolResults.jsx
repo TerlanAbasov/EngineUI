@@ -46,8 +46,8 @@ export default function SymbolResults({ result, selected, onSelect }) {
     return [...symbolRows].sort((a, b) => {
       const va = valueOf(a, sort.key), vb = valueOf(b, sort.key);
       const na = va == null || Number.isNaN(va), nb = vb == null || Number.isNaN(vb);
-      if (na || nb) return na === nb ? a.label.localeCompare(b.label) : na ? 1 : -1;
-      return va === vb ? a.label.localeCompare(b.label) : (va - vb) * dir;
+      if (na || nb) return na === nb ? a.label.localeCompare(b.label, "en") : na ? 1 : -1;
+      return va === vb ? a.label.localeCompare(b.label, "en") : (va - vb) * dir;
     });
   }, [symbolRows, sort]);
 

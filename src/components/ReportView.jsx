@@ -104,7 +104,7 @@ export default function ReportView({ result }) {
             <YAxis tick={AXIS} width={70} domain={["auto", "auto"]}
                    tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`} />
             <Tooltip contentStyle={{ background: "#131820", border: `1px solid ${GRID}` }}
-                     formatter={(v) => `$${Number(v).toLocaleString(undefined, { maximumFractionDigits: 0 })}`} />
+                     formatter={(v) => `$${Number(v).toLocaleString("en-US", { maximumFractionDigits: 0 })}`} />
             <Legend />
             <Line type="monotone" dataKey="equity" name="Strategy" stroke="#4da6ff" dot={false} strokeWidth={1.8} />
             <Line type="monotone" dataKey="benchmark" name="Buy & Hold" stroke="#8b949e" dot={false} strokeWidth={1.1} strokeDasharray="4 3" />
