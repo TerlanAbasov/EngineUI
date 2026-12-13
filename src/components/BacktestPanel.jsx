@@ -360,7 +360,7 @@ export default function BacktestPanel() {
             : e.metrics?.[sort.key];
       rows = [...rows].sort((a, b) => {
         const x = pick(a), y = pick(b);
-        if (sort.type === "str") return sort.dir * String(x ?? "").localeCompare(String(y ?? ""));
+        if (sort.type === "str") return sort.dir * String(x ?? "").localeCompare(String(y ?? ""), "en");
         const nx = x == null || Number.isNaN(x) ? -Infinity : x;
         const ny = y == null || Number.isNaN(y) ? -Infinity : y;
         return sort.dir * (nx - ny);

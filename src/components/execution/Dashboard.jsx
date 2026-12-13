@@ -142,7 +142,7 @@ export default function Dashboard({ onResult }) {
           <div className="log-list" style={{ maxHeight: 260 }}>
             {orderEvents.map((e, i) => (
               <div key={i} className="log-entry">
-                <div className="log-head"><span>{e.symbol} · order {e.brokerOrderId}</span><span>{e.at.toLocaleTimeString([], { hour12: false })}</span></div>
+                <div className="log-head"><span>{e.symbol} · order {e.brokerOrderId}</span><span>{e.at.toLocaleTimeString("en-GB", { hour12: false })}</span></div>
                 <div className="log-msg"><StatusPill value={e.status} /></div>
               </div>
             ))}

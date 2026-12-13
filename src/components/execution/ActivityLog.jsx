@@ -1,4 +1,4 @@
-const fmtTime = (d) => d.toLocaleTimeString([], { hour12: false });
+const fmtTime = (d) => d.toLocaleTimeString("en-GB", { hour12: false });
 
 export default function ActivityLog({ entries, onClear }) {
   return (

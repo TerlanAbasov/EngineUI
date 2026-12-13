@@ -95,7 +95,7 @@ function ChartTip({ active, payload }) {
       <div style={{ marginBottom: 4 }}>{p.date}</div>
       <TipRow label="O" v={fmt(p.open, 2)} /><TipRow label="H" v={fmt(p.high, 2)} />
       <TipRow label="L" v={fmt(p.low, 2)} /><TipRow label="C" v={fmt(p.close, 2)} />
-      <TipRow label="Vol" v={Number(p.volume).toLocaleString()} />
+      <TipRow label="Vol" v={Number(p.volume).toLocaleString("en-US")} />
       {p.sigTip?.length > 0 && (
         <div style={{ marginTop: 4, borderTop: `1px solid ${GRID}`, paddingTop: 4 }}>
           {p.sigTip.map((s, i) => (
@@ -403,7 +403,7 @@ export default function ChartView() {
                 <XAxis dataKey="date" tick={AXIS} minTickGap={60} height={16} />
                 <YAxis tick={AXIS} width={64} orientation="right" tickFormatter={(v) => v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `${(v / 1e3).toFixed(0)}k` : v} />
                 <Tooltip contentStyle={{ background: "#131820", border: `1px solid ${GRID}` }}
-                         formatter={(v) => Number(v).toLocaleString()} labelFormatter={() => ""} />
+                         formatter={(v) => Number(v).toLocaleString("en-US")} labelFormatter={() => ""} />
                 <Bar dataKey="volume" name="Volume" isAnimationActive={false}
                      shape={(p) => <rect x={p.x} y={p.y} width={p.width} height={p.height}
                                          fill={p.payload.close >= p.payload.open ? UP : DOWN} fillOpacity={0.5} />} />
