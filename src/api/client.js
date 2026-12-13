@@ -102,6 +102,9 @@ export const api = {
   removeUniverse: (symbol) => req(`/universe/${encodeURIComponent(symbol)}`, { method: "DELETE" }),
 
   source: () => req("/market-data/source"),
+  // which channel (ALPACA | IBKR) backtests and live trading read, plus whether IBKR is reachable
+  marketDataSettings: () => req("/market-data/settings"),
+  updateMarketDataSettings: (body) => req("/market-data/settings", { method: "PUT", body: JSON.stringify(body) }),
   dataSymbols: () => req("/market-data/symbols"),
   priceBars: ({ symbol, timeframe, start, end, limit } = {}) => {
     const p = new URLSearchParams({ symbol });

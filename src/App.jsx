@@ -9,6 +9,7 @@ import ChartView from "./components/ChartView";
 import ExecutionConsole from "./components/execution/ExecutionConsole";
 import AutoTrading from "./components/AutoTrading";
 import AccountPanel from "./components/AccountPanel";
+import MarketDataSettings from "./components/MarketDataSettings";
 import { LOGO } from "./components/brand";
 import { useAuth } from "./context/AuthContext";
 
@@ -36,6 +37,9 @@ const ICONS = {
   autotrade: (
     <svg {...ICON_PROPS}><path d="M4 12l16-8-6 16-3-7-7-1z" /><path d="M11 13l9-9" /></svg>
   ),
+  marketdata: (
+    <svg {...ICON_PROPS}><ellipse cx="12" cy="5.5" rx="7.5" ry="2.8" /><path d="M4.5 5.5v6.5c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8V5.5" /><path d="M4.5 12v6.5c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8V12" /></svg>
+  ),
   account: (
     <svg {...ICON_PROPS}><circle cx="12" cy="8.5" r="4" /><path d="M4.5 20.5c1.2-3.8 4-5.6 7.5-5.6s6.3 1.8 7.5 5.6" /></svg>
   ),
@@ -51,6 +55,7 @@ const TABS = [
   ["universe", "Universe", "Research"],
   ["scanner", "Scanner", "Research"],
   ["account", "Account", "Settings"],
+  ["marketdata", "Market Data", "Settings"],
 ];
 
 // Phones: these sit in the bottom bar; everything else (and log out) is under "More".
@@ -68,7 +73,8 @@ export default function App() {
   const labelOf = (id) => TABS.find(([t]) => t === id)?.[1] || id;
   const go = (id) => { setTab(id); setMoreOpen(false); window.scrollTo(0, 0); };
 
-  useEffect(() => { api.source().then((s) => setSource(s.source)).catch(() => {}); }, []);
+  const loadSource = () => api.source().then((s) => setSource(s.source)).catch(() => {});
+  useEffect(() => { loadSource(); }, []);
 
   let lastGroup = null;
 
@@ -83,7 +89,7 @@ export default function App() {
           </div>
         </div>
         <div className="header-right">
-          <div className="status-pill" title="Active market data source">
+          <div className="status-pill" title="Market data source of backtests and charts (Settings → Market Data)">
             <span className={`status-dot ${source ? "on" : ""}`} />
             {source || "connecting…"}
           </div>
@@ -133,6 +139,7 @@ export default function App() {
           {tab === "autotrade" && <AutoTrading />}
           {tab === "execution" && <ExecutionConsole />}
           {tab === "account" && <AccountPanel />}
+          {tab === "marketdata" && <MarketDataSettings onSaved={loadSource} />}
         </div>
       </div>
 
