@@ -99,6 +99,8 @@ export const execApi = {
   restartEngine: () => post("/engine/restart"),
   stopEngine: () => post("/engine/stop"),
   startEngine: () => post("/engine/start"),
+  // Starts the server's deploy-execution-engine unit: pull main, build, restart if anything changed.
+  deployEngine: () => post("/engine/deploy"),
 
   // positions & account
   positions: () => get("/positions"),

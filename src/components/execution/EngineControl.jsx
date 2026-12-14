@@ -11,12 +11,14 @@ const EXECUTION_ACTIONS = [
   ["start", "Start engine", "start engine", false, execApi.startEngine],
   ["restart", "Restart engine", "restart engine", true, execApi.restartEngine],
   ["stop", "Stop engine", "stop engine", true, execApi.stopEngine],
+  ["deploy", "Deploy latest main", "deploy engine", true, execApi.deployEngine],
 ];
 
 // DecisionEngine has no start: once stopped it cannot answer, so it is started again on the server.
 const DECISION_ACTIONS = [
   ["restart", "Restart DecisionEngine", "restart decision engine", true, api.restartDecisionEngine],
   ["stop", "Stop DecisionEngine", "stop decision engine", true, api.stopDecisionEngine],
+  ["deploy", "Deploy latest main", "deploy decision engine", true, api.deployDecisionEngine],
 ];
 
 export default function EngineControl({ onResult }) {
@@ -31,11 +33,13 @@ export default function EngineControl({ onResult }) {
       <ControlPanel title="Execution Engine" actions={EXECUTION_ACTIONS} onResult={onResult}>
         These run real <code>systemctl</code> commands on the ExecutionEngine host.
         <b> Stop / Restart interrupt live order management</b> until the engine is back.
+        Deploy pulls <code>main</code>, builds, and restarts the engine only if anything changed.
       </ControlPanel>
       <ControlPanel title="Decision Engine" actions={DECISION_ACTIONS} onResult={onResult}>
         These run real <code>systemctl</code> commands on the DecisionEngine host.
         <b> Stop / Restart pause auto-trading, scans, backtests and the DecisionEngine bot</b>; after a stop,
         DecisionEngine must be started again on the server (<code>systemctl start decision-engine</code>).
+        Deploy pulls <code>main</code>, builds, and restarts DecisionEngine only if anything changed.
       </ControlPanel>
     </>
   );
