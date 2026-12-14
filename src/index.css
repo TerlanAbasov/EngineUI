@@ -529,3 +529,49 @@ button.secondary.danger { color: var(--red); border-color: var(--red); }
   .mobile-sheet-item.active { background: var(--accent-soft); color: var(--accent); }
   .mobile-sheet-item.active svg { color: var(--accent); }
 }
+
+/* --- Engine Control: pick an engine, click an action, confirm ------------- */
+.ec-apps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.ec-app {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left;
+  padding: 14px 16px; border-radius: var(--radius-md); cursor: pointer;
+  background: var(--panel2); color: var(--ink); border: 1px solid var(--grid); box-shadow: none;
+}
+.ec-app:not(:disabled):hover { background: var(--panel-hover); filter: none; }
+.ec-app.selected { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
+.ec-app-name { font-size: 15px; font-weight: 700; }
+.ec-app-status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); font-weight: 500; }
+.ec-app-detail { font-size: 12px; color: var(--muted); font-weight: 400; }
+
+.ec-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.ec-action {
+  --tone: var(--accent); --tone-soft: var(--accent-soft);
+  display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; row-gap: 4px;
+  align-items: center; text-align: left; padding: 14px 16px; border-radius: var(--radius-md);
+  background: var(--panel2); color: var(--ink); border: 1px solid var(--grid); border-left: 3px solid var(--tone); box-shadow: none;
+}
+.ec-action.amber { --tone: var(--amber); --tone-soft: var(--amber-soft); }
+.ec-action.red { --tone: var(--red); --tone-soft: var(--red-soft); }
+.ec-action.green { --tone: var(--green); --tone-soft: var(--green-soft); }
+.ec-action:not(:disabled):hover { background: var(--tone-soft); filter: none; }
+.ec-action.armed { background: var(--tone-soft); border-color: var(--tone); }
+.ec-action-icon { grid-row: 1 / span 2; font-size: 20px; line-height: 1; }
+.ec-action-label { font-size: 14px; font-weight: 700; }
+.ec-action-hint { font-size: 12px; color: var(--muted); font-weight: 400; }
+
+.ec-confirm {
+  --tone: var(--accent); --tone-soft: var(--accent-soft);
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  margin-top: 14px; padding: 14px 16px; border-radius: var(--radius-md);
+  background: var(--tone-soft); border: 1px solid var(--tone);
+}
+.ec-confirm.amber { --tone: var(--amber); --tone-soft: var(--amber-soft); }
+.ec-confirm.red { --tone: var(--red); --tone-soft: var(--red-soft); }
+.ec-confirm.green { --tone: var(--green); --tone-soft: var(--green-soft); }
+.ec-confirm-title { font-weight: 700; margin-bottom: 4px; }
+.ec-confirm-text { font-size: 13px; color: var(--ink-2); max-width: 620px; }
+.ec-confirm-buttons { display: flex; gap: 8px; }
+.ec-confirm-go { background: var(--accent); color: var(--accent-ink); }
+.ec-confirm-go.amber { background: var(--amber); color: #1a1205; }
+.ec-confirm-go.red { background: var(--red); color: #fff; }
+.ec-confirm-go.green { background: var(--green); color: #04140d; }
