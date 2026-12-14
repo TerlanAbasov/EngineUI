@@ -101,6 +101,10 @@ export const execApi = {
   startEngine: () => post("/engine/start"),
   // Starts the server's deploy-execution-engine unit: pull main, build, restart if anything changed.
   deployEngine: () => post("/engine/deploy"),
+  // live bar streams DecisionEngine asked for, and restarting one (ADMIN)
+  marketSubscriptions: () => get("/market-data/subscriptions"),
+  restartStream: (timeframe, symbol) =>
+    post(`/market-data/subscriptions/${encodeURIComponent(timeframe)}/${encodeURIComponent(symbol)}/restart`),
 
   // positions & account
   positions: () => get("/positions"),
