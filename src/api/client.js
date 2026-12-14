@@ -175,6 +175,21 @@ export const api = {
   saveAutoTradeSettings: (settings) => req("/autotrade/settings", { method: "PUT", body: JSON.stringify(settings) }),
   autoTradeCommands: (page = 0, size = 50) => req(`/autotrade/commands?page=${page}&size=${size}`),
   // The Scanner's "Forward" button: one signal, now, with the saved quantity.
+  // Live monitoring: recent runs, the IBKR feed, the alert history, pauses and (ADMIN) repairs
+  autoTradeRuns: () => req("/autotrade/runs"),
+  liveFeed: () => req("/autotrade/live-feed"),
+  liveEvents: ({ kinds, page = 0, size = 50 } = {}) => {
+    const p = new URLSearchParams({ page, size });
+    if (kinds && kinds.length) p.set("kinds", kinds.join(","));
+    return req(`/autotrade/live-events?${p.toString()}`);
+  },
+  autoTradePauses: () => req("/autotrade/pauses"),
+  pauseAutoTrade: (kind, name) => req("/autotrade/pauses", { method: "POST", body: JSON.stringify({ kind, name }) }),
+  resumeAutoTrade: (kind, name) =>
+    req(`/autotrade/pauses/${kind}/${encodeURIComponent(name)}`, { method: "DELETE" }),
+  liveTopUp: (symbol) => req(`/autotrade/live-feed/${encodeURIComponent(symbol)}/top-up`, { method: "POST" }),
+  liveResubscribe: (symbol) =>
+    req(`/autotrade/live-feed/${encodeURIComponent(symbol)}/resubscribe`, { method: "POST" }),
   sendSignal: (signal) => req("/autotrade/forward", { method: "POST", body: JSON.stringify(signal) }),
 
   // DecisionEngine's own systemd unit (ADMIN only) — /api/engine/*. No start: a stopped DecisionEngine cannot answer.

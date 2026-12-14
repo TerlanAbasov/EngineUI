@@ -20,6 +20,7 @@ export default function AutoTradeCommands() {
             <tr>
               <th>Time</th><th>Strategy</th><th>Symbol</th><th>Frame</th>
               <th title="Open time of the bar whose completion triggered the command">Bar</th>
+              <th title="From the bar's close to the command (intraday frames)" style={{ textAlign: "right" }}>Delay</th>
               <th>Side</th><th style={{ textAlign: "right" }}>Qty</th><th>Type</th><th>Status</th><th style={{ textAlign: "left" }}>Answer</th>
             </tr>
           </thead>
@@ -31,6 +32,8 @@ export default function AutoTradeCommands() {
                 <td style={{ fontWeight: 600 }}>{c.symbol}</td>
                 <td className="muted">{c.timeframe}</td>
                 <td className="muted" style={{ whiteSpace: "nowrap" }}>{fmtDateTime(c.barOpen)}</td>
+                <td style={{ textAlign: "right" }} className={c.delaySeconds > 10 ? "neg" : "muted"}>
+                  {c.delaySeconds != null ? `${fmt(c.delaySeconds, 1)} s` : "—"}</td>
                 <td><span className={`badge ${c.side === "BUY" ? "LONG" : "SHORT"}`}>{c.side}</span></td>
                 <td style={{ textAlign: "right" }}>{fmt(c.quantity, Number.isInteger(c.quantity) ? 0 : 2)}</td>
                 <td className="muted">{c.orderType}{c.limitPrice != null ? ` @ ${fmtPx(c.limitPrice)}` : ""}</td>
@@ -41,9 +44,9 @@ export default function AutoTradeCommands() {
               </tr>
             ))}
             {data && data.items.length === 0 && (
-              <tr><td colSpan={10} className="empty">No commands yet. They appear when a strategy turns LONG or SHORT on a bar that completes while auto trading is on.</td></tr>
+              <tr><td colSpan={11} className="empty">No commands yet. They appear when a strategy turns LONG or SHORT on a bar that completes while auto trading is on.</td></tr>
             )}
-            {!data && <tr><td colSpan={10} className="empty">{loading ? "Loading…" : "—"}</td></tr>}
+            {!data && <tr><td colSpan={11} className="empty">{loading ? "Loading…" : "—"}</td></tr>}
           </tbody>
         </table>
       </div>

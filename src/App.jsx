@@ -8,6 +8,7 @@ import Scanner from "./components/Scanner";
 import ChartView from "./components/ChartView";
 import ExecutionConsole from "./components/execution/ExecutionConsole";
 import AutoTrading from "./components/AutoTrading";
+import LiveMonitor from "./components/live/LiveMonitor";
 import AccountPanel from "./components/AccountPanel";
 import MarketDataSettings from "./components/MarketDataSettings";
 import { LOGO } from "./components/brand";
@@ -31,6 +32,9 @@ const ICONS = {
   scanner: (
     <svg {...ICON_PROPS}><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none" /><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3" /></svg>
   ),
+  live: (
+    <svg {...ICON_PROPS}><path d="M3 12h4l2.5-6 4 12 2.5-6H21" /></svg>
+  ),
   execution: (
     <svg {...ICON_PROPS}><path d="M12.6 3L5.3 13.6h5.4L11 21l7.7-10.6h-5.4l-.7-7.4z" /></svg>
   ),
@@ -48,6 +52,7 @@ const ICONS = {
 // [id, label, group] — group renders as a small heading above the first tab in it.
 const TABS = [
   ["autotrade", "Auto Trading", "Live trading"],
+  ["live", "Live Monitor", "Live trading"],
   ["execution", "Execution", "Live trading"],
   ["backtest", "Backtest", "Research"],
   ["chart", "Chart", "Research"],
@@ -137,6 +142,7 @@ export default function App() {
           {tab === "universe" && <UniverseEditor />}
           {tab === "scanner" && <Scanner />}
           {tab === "autotrade" && <AutoTrading />}
+          {tab === "live" && <LiveMonitor />}
           {tab === "execution" && <ExecutionConsole />}
           {tab === "account" && <AccountPanel />}
           {tab === "marketdata" && <MarketDataSettings onSaved={loadSource} />}
