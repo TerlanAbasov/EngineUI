@@ -180,4 +180,6 @@ export const api = {
   // DecisionEngine's own systemd unit (ADMIN only) — /api/engine/*. No start: a stopped DecisionEngine cannot answer.
   restartDecisionEngine: () => req("/engine/restart", { method: "POST" }),
   stopDecisionEngine: () => req("/engine/stop", { method: "POST" }),
+  // Starts the server's deploy-decision-engine unit: pull main, build, restart if anything changed.
+  deployDecisionEngine: () => req("/engine/deploy", { method: "POST" }),
 };
