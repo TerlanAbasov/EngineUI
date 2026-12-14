@@ -176,4 +176,8 @@ export const api = {
   autoTradeCommands: (page = 0, size = 50) => req(`/autotrade/commands?page=${page}&size=${size}`),
   // The Scanner's "Forward" button: one signal, now, with the saved quantity.
   sendSignal: (signal) => req("/autotrade/forward", { method: "POST", body: JSON.stringify(signal) }),
+
+  // DecisionEngine's own systemd unit (ADMIN only) — /api/engine/*. No start: a stopped DecisionEngine cannot answer.
+  restartDecisionEngine: () => req("/engine/restart", { method: "POST" }),
+  stopDecisionEngine: () => req("/engine/stop", { method: "POST" }),
 };
