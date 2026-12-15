@@ -197,4 +197,6 @@ export const api = {
   stopDecisionEngine: () => req("/engine/stop", { method: "POST" }),
   // Starts the server's deploy-decision-engine unit: pull main, build, restart if anything changed.
   deployDecisionEngine: () => req("/engine/deploy", { method: "POST" }),
+  // EngineUI has no backend: DecisionEngine starts the server's deploy-engineui unit (pull main, build, publish).
+  deployEngineUi: () => req("/engine/deploy-ui", { method: "POST" }),
 };

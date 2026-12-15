@@ -46,6 +46,16 @@ const APPS = {
         warn: "It cannot be started from here afterwards: a stopped DecisionEngine must be started on the server (systemctl start decision-engine)." },
     ],
   },
+  // EngineUI is static files with no backend: DecisionEngine starts its deploy unit (deploy-engineui) for it.
+  ui: {
+    name: "EngineUI",
+    status: async () => ({ online: true, detail: "This page · deployed through DecisionEngine" }),
+    actions: [
+      { key: "deploy", label: "Deploy latest main", icon: "🚀", tone: "accent", run: api.deployEngineUi,
+        hint: "Pull main, build and publish the UI.",
+        warn: "Pages already open keep the old version until reloaded. Telegram says when the deploy finishes or fails; a failed build keeps the running version. Needs DecisionEngine to be running." },
+    ],
+  },
 };
 
 const POLL_MS = 10_000;
@@ -56,7 +66,7 @@ function uptime(seconds) {
   return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
-/** Online / offline of both engines, polled while this page is open. */
+/** Online / offline of each app, polled while this page is open. */
 function useEngineStatus() {
   const [status, setStatus] = useState({});
   const refresh = useCallback(async () => {
