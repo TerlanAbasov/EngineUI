@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { fmtDuration } from "../api/format";
 
-const KIND_LABEL = { RUN: "Backtest", RUN_ALL: "Leaderboard run", PAIRS: "Pairs backtest", ENSEMBLE: "Ensemble" };
+const KIND_LABEL = { RUN: "Backtest", RUN_ALL: "Leaderboard run", PAIRS: "Pairs backtest", LEVERAGED: "Leveraged intraday backtest", ENSEMBLE: "Ensemble" };
 const MAX_RUNNING_SHOWN = 6;
 
 /** Server elapsed time, kept ticking between polls without trusting the browser clock against the server's. */

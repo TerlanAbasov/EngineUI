@@ -129,7 +129,7 @@ export const api = {
   pairs: (body) => req("/backtests/pairs", { method: "POST", body: JSON.stringify(body) }),
   ensemble: (body) => req("/backtests/ensemble", { method: "POST", body: JSON.stringify(body) }),
   getRun: (id) => req(`/backtests/${id}`),
-  // Background jobs: kind = "run" | "run-all" | "pairs" | "ensemble". Starting returns the job at once (202);
+  // Background jobs: kind = "run" | "run-all" | "pairs" | "leveraged" | "ensemble". Starting returns the job at once (202);
   // a second start while one runs is refused with 409 and { activeJob } in err.body.
   startJob: (kind, body) => req(`/backtests/jobs/${kind}`, { method: "POST", body: JSON.stringify(body) }),
   getJob: (id) => req(`/backtests/jobs/${encodeURIComponent(id)}`),
