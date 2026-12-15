@@ -9,6 +9,9 @@ import { ComboPicker } from "./ui";
 
 const PAIRS = "__PAIRS__";
 const ENSEMBLE = "__ENSEMBLE__";
+const LEVERAGED = "__LEVERAGED__";
+// Leveraged intraday runs need bars whose buckets start on 09:30 New York (the backend refuses anything wider).
+const INTRADAY_FRAMES = new Set(["NATIVE", "M5", "M15", "M30"]);
 
 // Run-history metric columns: [metricKey, header, alwaysNegativeColour?]
 const HIST_COLS = [
@@ -63,7 +66,16 @@ export default function BacktestPanel() {
     // ensemble-only
     weighting: "config",
     ensembleNames: "",
+    // leveraged-only: a strategy runs on the signal symbol; long positions are held in the long ETF and
+    // short ones as a long position in the inverse ETF
+    levStrategy: "orb",
+    signalSymbol: "QQQ",
+    longSymbol: "TQQQ",
+    shortSymbol: "SQQQ",
+    intradayOnly: true,
+    flatBeforeCloseMinutes: 5,
   });
+  const [levParams, setLevParams] = useState({});   // typed overrides of the picked intraday strategy's params
   const [showAdv, setShowAdv] = useState(false);
   const [lbNames, setLbNames] = useState([]);      // run-all: run only this subset of strategies (empty = all)
   const [coverage, setCoverage] = useState(null); // [{ symbol, firstBar, lastBar, bars, fresh }] — null until loaded (or if the call failed)
@@ -138,6 +150,14 @@ export default function BacktestPanel() {
   const upd = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const isPairs = form.strategyName === PAIRS;
   const isEnsemble = form.strategyName === ENSEMBLE;
+  const isLeveraged = form.strategyName === LEVERAGED;
+  const intradayStrategies = useMemo(() => strategies.filter((s) => s.category === "intraday"), [strategies]);
+  const levStrategy = strategies.find((s) => s.name === form.levStrategy);
+  const pickLevStrategy = (name) => {
+    setLevParams({});
+    // last_half_hour enters at 15:30: closing 5 minutes early would cut its half hour short
+    setForm((f) => ({ ...f, levStrategy: name, flatBeforeCloseMinutes: name === "last_half_hour" ? 0 : 5 }));
+  };
   const isAll = form.strategyName === "ALL";
   const isMulti = isEnsemble || isAll;
   const pickedStrategy = strategies.find((s) => s.name === form.strategyName);
@@ -231,6 +251,29 @@ export default function BacktestPanel() {
     ...controls(),
   });
 
+  const leveragedBody = () => {
+    const params = {};
+    Object.entries(levParams).forEach(([k, v]) => { if (v !== "" && !Number.isNaN(Number(v))) params[k] = Number(v); });
+    return {
+      strategyName: form.levStrategy,
+      signalSymbol: form.signalSymbol.trim().toUpperCase(),
+      longSymbol: form.longSymbol.trim().toUpperCase(),
+      shortSymbol: form.shortSymbol.trim().toUpperCase(),
+      params: Object.keys(params).length ? params : null,
+      start: form.start || null,
+      end: form.end || null,
+      capital: Number(form.capital),
+      commissionBps: Number(form.commissionBps),
+      slippageBps: Number(form.slippageBps),
+      ...controls(),
+      // "Auto" means the strategy's own frame (M5 for the intraday ones)
+      timeframe: form.timeframe === "AUTO" ? (levStrategy?.recommendedTimeframe || "M5") : form.timeframe,
+      execLag: Number(form.execLag),
+      intradayOnly: form.intradayOnly,
+      flatBeforeCloseMinutes: Number(form.flatBeforeCloseMinutes),
+    };
+  };
+
   const run = async () => {
     openSeq.current++;
     setErr(null); setNotice(null); setResult(null); setOpenErr(null); setOpening(null); setLeaderboard(null); setSort(null); setEnsemble(null);
@@ -240,6 +283,11 @@ export default function BacktestPanel() {
       if (isPairs) {
         if (!form.symbolA.trim() || !form.symbolB.trim()) throw new Error("Enter both pair symbols");
         kind = "pairs"; payload = pairsBody();
+      } else if (isLeveraged) {
+        if (!form.levStrategy) throw new Error("Pick an intraday strategy");
+        if (!form.signalSymbol.trim() || !form.longSymbol.trim() || !form.shortSymbol.trim())
+          throw new Error("Enter the signal, long and short symbols");
+        kind = "leveraged"; payload = leveragedBody();
       } else if (isEnsemble) {
         kind = "ensemble"; payload = ensembleBody();
       } else if (form.strategyName === "ALL") {
@@ -424,10 +472,17 @@ export default function BacktestPanel() {
         <div className="form-grid">
           <div>
             <label>Strategy</label>
-            <select value={form.strategyName} onChange={(e) => upd("strategyName", e.target.value)} style={{ width: "100%" }}>
+            <select value={form.strategyName} style={{ width: "100%" }}
+                    onChange={(e) => {
+                      const name = e.target.value;
+                      // a leveraged run accepts only intraday frames; anything else falls back to Auto
+                      setForm((f) => ({ ...f, strategyName: name,
+                        timeframe: name === LEVERAGED && f.timeframe !== "AUTO" && !INTRADAY_FRAMES.has(f.timeframe) ? "AUTO" : f.timeframe }));
+                    }}>
               <option value="ALL">▶ All enabled — leaderboard ({enabledCount})</option>
               <option value={ENSEMBLE}>✦ Ensemble (blended portfolio)</option>
               <option value={PAIRS}>◆ Pairs trading (market-neutral)</option>
+              <option value={LEVERAGED}>◈ Leveraged intraday (signal → long / inverse ETF)</option>
               {strategies.map((s) => <option key={s.name} value={s.name}>{s.name}{s.enabled ? "" : " (disabled)"}</option>)}
             </select>
             {isAll && lbNames.length === 0 && (
@@ -440,7 +495,49 @@ export default function BacktestPanel() {
             )}
           </div>
 
-          {isPairs ? (
+          {isLeveraged ? (
+            <>
+              <div>
+                <label>Intraday strategy</label>
+                <select value={form.levStrategy} onChange={(e) => pickLevStrategy(e.target.value)} style={{ width: "100%" }}>
+                  {intradayStrategies.length === 0 && <option value="">no intraday strategies</option>}
+                  {intradayStrategies.map((s) => <option key={s.name} value={s.name}>{s.name}</option>)}
+                </select>
+              </div>
+              <div><label>Signal symbol</label><input style={{ width: "100%" }} placeholder="QQQ" value={form.signalSymbol} onChange={(e) => upd("signalSymbol", e.target.value)} /></div>
+              <div><label>Long ETF (held when long)</label><input style={{ width: "100%" }} placeholder="TQQQ" value={form.longSymbol} onChange={(e) => upd("longSymbol", e.target.value)} /></div>
+              <div><label>Inverse ETF (bought when short)</label><input style={{ width: "100%" }} placeholder="SQQQ" value={form.shortSymbol} onChange={(e) => upd("shortSymbol", e.target.value)} /></div>
+              <div>
+                <label>Intraday only</label>
+                <label className="toggle" style={{ marginTop: 4 }} title="Hold nothing outside 09:30–16:00 New York, never overnight">
+                  <input type="checkbox" checked={form.intradayOnly} onChange={(e) => upd("intradayOnly", e.target.checked)} />
+                  <span className="slider" />
+                </label>
+              </div>
+              <div>
+                <label>Flat before close (min)</label>
+                <input type="number" min="0" max="60" style={{ width: "100%" }} disabled={!form.intradayOnly}
+                       value={form.flatBeforeCloseMinutes} onChange={(e) => upd("flatBeforeCloseMinutes", e.target.value)} />
+              </div>
+              {levStrategy && (
+                <div style={{ gridColumn: "1 / -1" }}>
+                  <div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>{levStrategy.description}</div>
+                  <div className="form-grid">
+                    {Object.entries(levStrategy.params || {}).map(([k, v]) => (
+                      <div key={k}>
+                        <label>{k}</label>
+                        <input type="number" step="any" style={{ width: "100%" }} placeholder={String(v)}
+                               value={levParams[k] ?? ""} onChange={(e) => setLevParams((p) => ({ ...p, [k]: e.target.value }))} />
+                      </div>
+                    ))}
+                  </div>
+                  <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>
+                    Blank = the strategy's saved value (shown). Overrides apply to this run only.
+                  </div>
+                </div>
+              )}
+            </>
+          ) : isPairs ? (
             <>
               <div><label>Symbol A</label><input style={{ width: "100%" }} placeholder="KO" value={form.symbolA} onChange={(e) => upd("symbolA", e.target.value)} /></div>
               <div><label>Symbol B</label><input style={{ width: "100%" }} placeholder="PEP" value={form.symbolB} onChange={(e) => upd("symbolB", e.target.value)} /></div>
@@ -524,9 +621,10 @@ export default function BacktestPanel() {
             <select value={form.timeframe} onChange={(e) => upd("timeframe", e.target.value)}
                     disabled={isMulti && form.perStrategyTf} style={{ width: "100%" }}>
               <option value="AUTO">
-                Auto{pickedStrategy ? ` — ${tfLabel(pickedStrategy.recommendedTimeframe)}` : " (strategy default)"}
+                Auto{isLeveraged && levStrategy ? ` — ${tfLabel(levStrategy.recommendedTimeframe)}`
+                  : pickedStrategy ? ` — ${tfLabel(pickedStrategy.recommendedTimeframe)}` : " (strategy default)"}
               </option>
-              {timeframes.map((t) => (
+              {timeframes.filter((t) => !isLeveraged || INTRADAY_FRAMES.has(t.id)).map((t) => (
                 <option key={t.id} value={t.id}>{t.label}{t.nativeFrame ? " (stored bars)" : ""}</option>
               ))}
             </select>
@@ -559,7 +657,7 @@ export default function BacktestPanel() {
             <input type="number" step="0.5" min="0" style={{ width: "100%" }} placeholder="Auto"
                    value={form.takeProfitPct} onChange={(e) => upd("takeProfitPct", e.target.value)} />
           </div>
-          {!isPairs && (
+          {!isPairs && !isLeveraged && (
             <div>
               <label>Allow short</label>
               <label className="toggle" style={{ marginTop: 4 }}>
@@ -584,6 +682,7 @@ export default function BacktestPanel() {
                          value={form.execLag} onChange={(e) => upd("execLag", e.target.value)} />
                   <div className="muted" style={{ fontSize: 11 }}>1 = fill next bar (no look-ahead)</div>
                 </div>
+                {!isLeveraged && (<>
                 <div>
                   <label>Risk-free % (annual)</label>
                   <input type="number" step="0.25" min="0" style={{ width: "100%" }}
@@ -596,6 +695,7 @@ export default function BacktestPanel() {
                          value={form.warmupBars} onChange={(e) => upd("warmupBars", e.target.value)} />
                   <div className="muted" style={{ fontSize: 11 }}>Skip P&amp;L while indicators settle</div>
                 </div>
+                </>)}
               </div>
             )}
           </div>
