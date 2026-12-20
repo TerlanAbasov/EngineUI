@@ -6,6 +6,8 @@ import { useAuth } from "../../context/AuthContext";
 import { usePolling } from "../../hooks/usePolling";
 import { useNow } from "../../hooks/useNow";
 
+const CHANNEL_LABELS = { ALPACA: "Alpaca", IBKR: "IBKR", YAHOO: "Yahoo" };
+
 const FRAME = { MIN1: "1Min", DAY1: "1Day" };
 const QUIET_MS = 2 * 60 * 1000;
 
@@ -76,15 +78,15 @@ export default function LiveHealth({ onChart, onPaused }) {
   const behind = rows.filter((r) => r.window?.behind).length;
   const problems = rows.filter((r) => health(r, now) === "bad").length;
 
-  const switchChannel = () => {
-    const next = channel === "IBKR" ? "ALPACA" : "IBKR";
+  const switchChannel = (next) => {
+    if (!next || next === channel) return;
     if (!window.confirm(`Switch auto-trading's live data from ${channel} to ${next}?\n\nThe next checks compute signals from ${next}.`)) return;
     act("channel", () => api.updateMarketDataSettings({ backtestChannel: settings.data?.backtestChannel || "ALPACA", liveChannel: next }),
       `Live trading now reads ${next}.`).then(settings.reload);
   };
 
   let streamState = { v: "—", tone: "", sub: "" };
-  if (channel && channel !== "IBKR") streamState = { v: "not used", tone: "", sub: "live data comes from Alpaca" };
+  if (channel && channel !== "IBKR") streamState = { v: "not used", tone: "", sub: `live data comes from ${CHANNEL_LABELS[channel] || channel}` };
   else if (f && !f.configured) streamState = { v: "off", tone: "", sub: "every check reads /bars" };
   else if (f?.streaming) streamState = { v: "delivering", tone: "pos", sub: `last heard ${fmtAgo(f.lastActivity, now)}` };
   else if (f) streamState = { v: "down", tone: "neg", sub: f.downSince ? `since ${fmtDateTime(f.downSince)} · checks read /bars` : "checks read /bars" };
@@ -101,8 +103,10 @@ export default function LiveHealth({ onChart, onPaused }) {
         </div>
         <div className="paper-actions">
           {channel && <span className="pill neutral big" title="The live data channel auto-trading reads">Live data: {channel}</span>}
-          {isAdmin && channel && <button className="secondary" disabled={busy === "channel"} onClick={switchChannel}>
-            Switch to {channel === "IBKR" ? "Alpaca" : "IBKR"}</button>}
+          {isAdmin && channel && (settings.data?.channels || ["ALPACA", "IBKR"]).filter((c) => c !== channel).map((c) => (
+            <button key={c} className="secondary" disabled={busy === "channel"} onClick={() => switchChannel(c)}>
+              Switch to {CHANNEL_LABELS[c] || c}</button>
+          ))}
         </div>
       </div>
 
