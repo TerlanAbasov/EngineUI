@@ -129,7 +129,7 @@ export const api = {
   pairs: (body) => req("/backtests/pairs", { method: "POST", body: JSON.stringify(body) }),
   ensemble: (body) => req("/backtests/ensemble", { method: "POST", body: JSON.stringify(body) }),
   getRun: (id) => req(`/backtests/${id}`),
-  // Background jobs: kind = "run" | "run-all" | "pairs" | "leveraged" | "ensemble". Starting returns the job at once (202);
+  // Background jobs: kind = "run" | "run-all" | "pairs" | "leveraged" | "ensemble" | "plan". Starting returns the job at once (202);
   // a second start while one runs is refused with 409 and { activeJob } in err.body.
   startJob: (kind, body) => req(`/backtests/jobs/${kind}`, { method: "POST", body: JSON.stringify(body) }),
   getJob: (id) => req(`/backtests/jobs/${encodeURIComponent(id)}`),
@@ -173,6 +173,9 @@ export const api = {
   disableAutoTrade: () => req("/autotrade/disable", { method: "POST" }),
   // { quantity, orderType: "MKT"|"LMT", tif: "DAY"|"GTC", strategyNames, symbols, maxCommandsPerRun } — the switch is left as it is
   saveAutoTradeSettings: (settings) => req("/autotrade/settings", { method: "PUT", body: JSON.stringify(settings) }),
+  // The strategy plan: [{ strategy, symbols: [..], enabled }] — while a row is active, auto-trading scans only these pairs.
+  autoTradePlan: () => req("/autotrade/plan"),
+  saveAutoTradePlan: (assignments) => req("/autotrade/plan", { method: "PUT", body: JSON.stringify({ assignments }) }),
   autoTradeCommands: (page = 0, size = 50) => req(`/autotrade/commands?page=${page}&size=${size}`),
   // The Scanner's "Forward" button: one signal, now, with the saved quantity.
   // Live monitoring: recent runs, the IBKR feed, the alert history, pauses and (ADMIN) repairs

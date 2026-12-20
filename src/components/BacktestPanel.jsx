@@ -6,10 +6,12 @@ import ReportView from "./ReportView";
 import EnsembleReport from "./EnsembleReport";
 import JobProgressPanel from "./JobProgressPanel";
 import { ComboPicker } from "./ui";
+import { BACKTEST_PLAN_PRESET } from "./autotrade/StrategyPlan";
 
 const PAIRS = "__PAIRS__";
 const ENSEMBLE = "__ENSEMBLE__";
 const LEVERAGED = "__LEVERAGED__";
+const PLAN = "__PLAN__";      // the saved strategy plan: each strategy on its own tickers
 // Leveraged intraday runs need bars whose buckets start on 09:30 New York (the backend refuses anything wider).
 const INTRADAY_FRAMES = new Set(["NATIVE", "M5", "M15", "M30"]);
 
@@ -81,6 +83,8 @@ export default function BacktestPanel() {
   const [coverage, setCoverage] = useState(null); // [{ symbol, firstBar, lastBar, bars, fresh }] — null until loaded (or if the call failed)
   const [universe, setUniverse] = useState(null); // ["MU", ...] — null until loaded
   const [leaderboard, setLeaderboard] = useState(null);
+  const [boardKind, setBoardKind] = useState(null);   // "RUN_ALL" | "PLAN": which batch the leaderboard came from
+  const [plan, setPlan] = useState(null);             // the saved strategy plan (Auto Trading tab)
   const [sort, setSort] = useState(null); // { key, type: "num"|"str", dir: 1|-1 }
   const [result, setResult] = useState(null);
   const [ensemble, setEnsemble] = useState(null);
@@ -136,6 +140,12 @@ export default function BacktestPanel() {
     api.backtestTimeframes().then((t) => t?.length && setTimeframes(t)).catch(() => {});
     api.dataSymbols().then(setCoverage).catch(() => {});
     api.universe().then(setUniverse).catch(() => {});
+    api.autoTradePlan().then(setPlan).catch(() => {});
+    // "Backtest plan" on the Auto Trading tab opens this tab with the plan picked
+    if (sessionStorage.getItem(BACKTEST_PLAN_PRESET)) {
+      sessionStorage.removeItem(BACKTEST_PLAN_PRESET);
+      setForm((f) => ({ ...f, strategyName: PLAN }));
+    }
     loadHistory();
     loadHistoryMeta();
   }, []);
@@ -159,7 +169,10 @@ export default function BacktestPanel() {
     setForm((f) => ({ ...f, levStrategy: name, flatBeforeCloseMinutes: name === "last_half_hour" ? 0 : 5 }));
   };
   const isAll = form.strategyName === "ALL";
-  const isMulti = isEnsemble || isAll;
+  const isPlan = form.strategyName === PLAN;
+  const isMulti = isEnsemble || isAll || isPlan;
+  const planRows = (plan?.assignments || []).filter((a) => a.enabled && a.symbols?.length);
+  const planPairs = planRows.reduce((n, a) => n + a.symbols.length, 0);
   const pickedStrategy = strategies.find((s) => s.name === form.strategyName);
   const enabledCount = strategies.filter((s) => s.enabled).length;
   const runAllCount = form.includeDisabled ? strategies.length : enabledCount;
@@ -290,6 +303,9 @@ export default function BacktestPanel() {
         kind = "leveraged"; payload = leveragedBody();
       } else if (isEnsemble) {
         kind = "ensemble"; payload = ensembleBody();
+      } else if (isPlan) {
+        if (planRows.length === 0) throw new Error("The strategy plan has no active rows — add some on the Auto Trading tab");
+        kind = "plan"; payload = body();
       } else if (form.strategyName === "ALL") {
         kind = "run-all"; payload = body();
       } else {
@@ -320,7 +336,10 @@ export default function BacktestPanel() {
     if (j.status === "COMPLETED") {
       setErr(null); setOpenErr(null); setOpening(null); setResult(null); setLeaderboard(null); setEnsemble(null);
       setSort(null); setLbStrat(""); setLbSymbol("");
-      if (j.kind === "RUN_ALL") setLeaderboard(Array.isArray(j.result) ? j.result : []);
+      if (j.kind === "RUN_ALL" || j.kind === "PLAN") {
+        setLeaderboard(Array.isArray(j.result) ? j.result : []);
+        setBoardKind(j.kind);
+      }
       else if (j.kind === "ENSEMBLE") setEnsemble(j.result || null);
       else setResult(j.result || null);
       setNotice(whileAway
@@ -480,6 +499,7 @@ export default function BacktestPanel() {
                         timeframe: name === LEVERAGED && f.timeframe !== "AUTO" && !INTRADAY_FRAMES.has(f.timeframe) ? "AUTO" : f.timeframe }));
                     }}>
               <option value="ALL">▶ All enabled — leaderboard ({enabledCount})</option>
+              <option value={PLAN}>🗺 Strategy plan — each strategy on its own tickers ({planRows.length} · {planPairs} pairs)</option>
               <option value={ENSEMBLE}>✦ Ensemble (blended portfolio)</option>
               <option value={PAIRS}>◆ Pairs trading (market-neutral)</option>
               <option value={LEVERAGED}>◈ Leveraged intraday (signal → long / inverse ETF)</option>
@@ -537,6 +557,32 @@ export default function BacktestPanel() {
                 </div>
               )}
             </>
+          ) : isPlan ? (
+            <div style={{ gridColumn: "1 / -1" }}>
+              <label>Strategy plan (edit it on the Auto Trading tab)</label>
+              {planRows.length === 0 ? (
+                <div className="neg" style={{ fontSize: 12.5 }}>
+                  The plan has no active rows. Add strategies and their tickers on the Auto Trading tab, then come back.
+                </div>
+              ) : (
+                <div className="table-scroll" style={{ maxHeight: 180 }}>
+                  <table>
+                    <thead><tr><th>Strategy</th><th>Tickers</th></tr></thead>
+                    <tbody>
+                      {planRows.map((a) => (
+                        <tr key={a.strategy}>
+                          <td style={{ fontWeight: 600 }}>{a.strategy}</td>
+                          <td>{a.symbols.join(" ")}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>
+                Each strategy runs on its own tickers only, all in parallel — the same pairs auto-trading watches.
+              </div>
+            </div>
           ) : isPairs ? (
             <>
               <div><label>Symbol A</label><input style={{ width: "100%" }} placeholder="KO" value={form.symbolA} onChange={(e) => upd("symbolA", e.target.value)} /></div>
@@ -727,7 +773,11 @@ export default function BacktestPanel() {
               {lbSymbolOptions.length > 12 && <span className="tag">+{lbSymbolOptions.length - 12}</span>}
             </span>
           </div>
-          {lbNames.length > 0 ? (
+          {boardKind === "PLAN" ? (
+            <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+              Strategy plan: {leaderboard.length} strateg{leaderboard.length === 1 ? "y" : "ies"}, each on its own tickers.
+            </div>
+          ) : lbNames.length > 0 ? (
             <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>Ran {leaderboard.length} picked strateg{leaderboard.length === 1 ? "y" : "ies"}.</div>
           ) : leaderboard.length < strategies.length && (
             <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
@@ -756,6 +806,7 @@ export default function BacktestPanel() {
                 <tr>
                   <th className="row-click" title="Strategy name" onClick={() => clickSort("strategy", "str")}>Strategy{sortArrow("strategy")}</th>
                   <th className="row-click" title="Bar interval the run used" onClick={() => clickSort("timeframe", "str")}>TF{sortArrow("timeframe")}</th>
+                  {boardKind === "PLAN" && <th title="The tickers this strategy ran on">Tickers</th>}
                   {KPI_KEYS.map(([k, l]) => (
                     <th key={k} className="row-click" title={METRIC_HELP[k]} onClick={() => clickSort(k, "num")}>{l}{sortArrow(k)}</th>
                   ))}
@@ -768,12 +819,17 @@ export default function BacktestPanel() {
                       style={result?.runId === e.runId || opening === e.runId ? { background: "#161d29" } : undefined}>
                     <td style={{ fontWeight: 600 }}>{e.strategy}</td>
                     <td className="muted">{tfLabel(e.timeframe)}</td>
+                    {boardKind === "PLAN" && (
+                      <td className="muted" title={(e.symbols || []).join(" ")}>
+                        {(e.symbols || []).slice(0, 4).join(" ")}{(e.symbols || []).length > 4 ? ` +${e.symbols.length - 4}` : ""}
+                      </td>
+                    )}
                     {KPI_KEYS.map(([k]) => <td key={k} className={cls(e.metrics?.[k])}>{fmt(e.metrics?.[k])}</td>)}
                     <td className="muted">{fmt(e.metrics?.longOps, 0)} / {fmt(e.metrics?.shortOps, 0)}</td>
                   </tr>
                 ))}
                 {boardView.length === 0 && (
-                  <tr><td colSpan={KPI_KEYS.length + 3} className="empty">No strategies match these filters.</td></tr>
+                  <tr><td colSpan={KPI_KEYS.length + (boardKind === "PLAN" ? 4 : 3)} className="empty">No strategies match these filters.</td></tr>
                 )}
               </tbody>
             </table>
