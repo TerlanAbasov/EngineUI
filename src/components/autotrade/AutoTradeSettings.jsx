@@ -7,16 +7,18 @@ const toDraft = (s) => ({
   strategyNames: s.strategyNames || [], symbols: s.symbols || [],
 });
 
-const summary = (s) => [
+const summary = (s, planInUse) => [
   `${s.quantity} share${s.quantity === 1 ? "" : "s"} per command`,
   `${s.orderType} · ${s.tif}`,
-  s.strategyNames.length ? `${s.strategyNames.length} strategies` : "all enabled strategies",
-  s.symbols.length ? `${s.symbols.length} symbols` : "whole universe",
+  ...(planInUse ? ["strategies and tickers from the plan"] : [
+    s.strategyNames.length ? `${s.strategyNames.length} strategies` : "all enabled strategies",
+    s.symbols.length ? `${s.symbols.length} symbols` : "whole universe",
+  ]),
   `max ${s.maxCommandsPerRun} per run`,
 ].join(" · ");
 
 /** What may be sent: how much, how, and for which strategies and symbols. Saved with one button; the running job uses it from the next command. */
-export default function AutoTradeSettings({ settings, onSaved }) {
+export default function AutoTradeSettings({ settings, onSaved, planInUse }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -75,7 +77,7 @@ export default function AutoTradeSettings({ settings, onSaved }) {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <h3 style={{ margin: 0, cursor: "pointer" }} onClick={() => setOpen((o) => !o)}>
           {open ? "▾" : "▸"} Settings {dirty && <span className="pill warn">unsaved changes</span>}
-          {!open && <span className="count"> · {summary(settings)}</span>}
+          {!open && <span className="count"> · {summary(settings, planInUse)}</span>}
         </h3>
         {open && (
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
@@ -123,6 +125,12 @@ export default function AutoTradeSettings({ settings, onSaved }) {
             </div>
           </fieldset>
 
+          {planInUse && (
+            <div className="wide" style={{ gridColumn: "1 / -1", fontSize: 12.5 }}>
+              <span className="pill warn">strategy plan in use</span>{" "}
+              The strategy plan above decides which strategies run on which tickers; the two lists below are ignored until the plan is cleared.
+            </div>
+          )}
           <fieldset className="wide">
             <legend>Strategies</legend>
             <ComboPicker options={stratOptions} value={draft.strategyNames} onChange={(v) => upd("strategyNames", v)}

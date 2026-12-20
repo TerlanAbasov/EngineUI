@@ -141,7 +141,7 @@ export default function App() {
           {tab === "strategies" && <StrategyTable />}
           {tab === "universe" && <UniverseEditor />}
           {tab === "scanner" && <Scanner />}
-          {tab === "autotrade" && <AutoTrading />}
+          {tab === "autotrade" && <AutoTrading onOpenTab={go} />}
           {tab === "live" && <LiveMonitor />}
           {tab === "execution" && <ExecutionConsole />}
           {tab === "account" && <AccountPanel />}
