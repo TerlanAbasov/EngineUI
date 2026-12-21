@@ -54,7 +54,10 @@ function Orders({ strategies, onResult }) {
                   <td>{o.brokerOrderId}{o.parentOrderId ? <span className="muted"> ← {o.parentOrderId}</span> : ""}</td>
                   <td><b>{o.symbol}</b></td>
                   <td className={o.action === "BUY" ? "pos" : "neg"}>{o.action}</td>
-                  <td>{o.orderType}</td>
+                  <td>
+                    {o.orderType}{o.trailingPercent != null && <span className="muted"> {o.trailingPercent}%</span>}
+                    {o.reportedStopPrice != null && <div className="muted" style={{ fontSize: 11 }}>stop now {num(o.reportedStopPrice)}</div>}
+                  </td>
                   <td>{o.quantity}</td>
                   <td>{o.filledQuantity || ""}</td>
                   <td>{o.avgFillPrice != null ? num(o.avgFillPrice) : ""}</td>
@@ -68,6 +71,17 @@ function Orders({ strategies, onResult }) {
                   <tr><td colSpan={13} style={{ textAlign: "left", background: "var(--panel2)" }}>
                     <div style={{ fontSize: 12, display: "grid", gap: 4 }}>
                       <div>Submitted {fmtTs(o.submittedAt)} · filled {fmtTs(o.filledAt)} · alert {o.alertId ?? "–"} · trace <code>{o.traceId || "–"}</code></div>
+                      {o.stopMode && (
+                        <div>Protection placed with this entry: stop {o.stopMode}, take profit {o.takeProfitMode || "FIXED"}</div>
+                      )}
+                      {o.trailingPercent != null && <div>Trailing stop: {o.trailingPercent}% from the best price since the fill</div>}
+                      {o.triggerPrice != null && (
+                        <div>
+                          At {num(o.triggerPrice)} this stop becomes a {o.adjustedTrailingPercent}% trailing stop
+                          {o.adjustedStopPrice != null && <> starting at {num(o.adjustedStopPrice)}</>}
+                        </div>
+                      )}
+                      {o.reportedStopPrice != null && <div>IB reports the stop at {num(o.reportedStopPrice)}</div>}
                       {o.errorMessage && <div className="neg">{o.errorMessage}</div>}
                       {o.executions.length === 0 ? <div className="muted">No fills.</div> : o.executions.map((e) => (
                         <div key={e.id}>Fill {fmtTs(e.createdAt)}: {e.filledQuantity} @ {num(e.price)} · commission {num(e.commission)} · realized <span className={pnlCls(e.realizedPnl)}>{num(e.realizedPnl)}</span></div>
