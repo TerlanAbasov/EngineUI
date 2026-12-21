@@ -57,6 +57,12 @@ export default function BacktestPanel() {
     execLag: 1,
     stopLossPct: "",     // blank = each strategy's own saved default (same convention as timeframe's Auto)
     takeProfitPct: "",
+    // stop / take-profit modes, as ExecutionEngine places them live (DecisionEngine RiskExits)
+    stopMode: "FIXED",
+    trailingStopPct: "",
+    trailActivationPct: "",
+    takeProfitMode: "FIXED",
+    lockInTrailingPct: "",
     riskFreePct: 0,
     warmupBars: 0,
     // pairs-only
@@ -232,6 +238,15 @@ export default function BacktestPanel() {
     takeProfitPct: form.takeProfitPct === "" ? null : Number(form.takeProfitPct),
   });
 
+  // blank optional percentages go as null; ones the chosen modes don't use are not sent at all
+  const riskModes = () => ({
+    stopMode: form.stopMode,
+    takeProfitMode: form.takeProfitMode,
+    trailingStopPct: form.stopMode === "FIXED" || form.trailingStopPct === "" ? null : Number(form.trailingStopPct),
+    trailActivationPct: form.stopMode !== "FIXED_THEN_TRAIL" || form.trailActivationPct === "" ? null : Number(form.trailActivationPct),
+    lockInTrailingPct: form.takeProfitMode !== "TRAIL_AFTER_TARGET" || form.lockInTrailingPct === "" ? null : Number(form.lockInTrailingPct),
+  });
+
   const body = () => ({
     strategyName: form.strategyName,
     symbols: form.symbols.trim() ? form.symbols.split(/[,\s]+/).map((s) => s.toUpperCase()).filter(Boolean) : null,
@@ -242,6 +257,7 @@ export default function BacktestPanel() {
     slippageBps: Number(form.slippageBps),
     allowShort: form.allowShort,
     ...controls(),
+    ...riskModes(),
     perStrategyTimeframe: form.perStrategyTf,
     includeDisabled: isAll && form.includeDisabled && lbNames.length === 0,
     strategyNames: isAll && lbNames.length ? lbNames : null,
@@ -279,6 +295,7 @@ export default function BacktestPanel() {
       commissionBps: Number(form.commissionBps),
       slippageBps: Number(form.slippageBps),
       ...controls(),
+      ...riskModes(),
       // "Auto" means the strategy's own frame (M5 for the intraday ones)
       timeframe: form.timeframe === "AUTO" ? (levStrategy?.recommendedTimeframe || "M5") : form.timeframe,
       execLag: Number(form.execLag),
@@ -703,6 +720,47 @@ export default function BacktestPanel() {
             <input type="number" step="0.5" min="0" style={{ width: "100%" }} placeholder="Auto"
                    value={form.takeProfitPct} onChange={(e) => upd("takeProfitPct", e.target.value)} />
           </div>
+          {!isPairs && (
+            <>
+              <div>
+                <label>Stop mode</label>
+                <select style={{ width: "100%" }} value={form.stopMode} onChange={(e) => upd("stopMode", e.target.value)}>
+                  <option value="FIXED">Fixed</option>
+                  <option value="TRAILING">Trailing from entry</option>
+                  <option value="FIXED_THEN_TRAIL">Fixed, then trailing</option>
+                </select>
+              </div>
+              {form.stopMode !== "FIXED" && (
+                <div>
+                  <label>Trailing % <span className="muted">(blank = stop-loss %)</span></label>
+                  <input type="number" step="0.25" min="0" style={{ width: "100%" }}
+                         value={form.trailingStopPct} onChange={(e) => upd("trailingStopPct", e.target.value)} />
+                </div>
+              )}
+              {form.stopMode === "FIXED_THEN_TRAIL" && (
+                <div>
+                  <label>Start trailing at profit %</label>
+                  <input type="number" step="0.25" min="0" style={{ width: "100%" }}
+                         value={form.trailActivationPct} onChange={(e) => upd("trailActivationPct", e.target.value)} />
+                </div>
+              )}
+              <div>
+                <label>Take-profit mode</label>
+                <select style={{ width: "100%" }} value={form.takeProfitMode} onChange={(e) => upd("takeProfitMode", e.target.value)}>
+                  <option value="FIXED">Fixed target</option>
+                  <option value="NONE">None</option>
+                  <option value="TRAIL_AFTER_TARGET" disabled={form.stopMode !== "FIXED"}>Trail after target (Fixed stop only)</option>
+                </select>
+              </div>
+              {form.takeProfitMode === "TRAIL_AFTER_TARGET" && (
+                <div>
+                  <label>Lock-in trailing %</label>
+                  <input type="number" step="0.25" min="0" style={{ width: "100%" }}
+                         value={form.lockInTrailingPct} onChange={(e) => upd("lockInTrailingPct", e.target.value)} />
+                </div>
+              )}
+            </>
+          )}
           {!isPairs && !isLeveraged && (
             <div>
               <label>Allow short</label>
