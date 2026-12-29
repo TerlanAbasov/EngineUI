@@ -17,15 +17,16 @@ const COMMANDS = [
 
 const initialForm = {
   symbol: "", strategy: "", quantity: "", orderType: "MKT", limitPrice: "", stopPrice: "", tif: "DAY",
-  side: "BUY", price: "", identifier: "",
+  side: "BUY", price: "", identifier: "", stopLoss: "", takeProfit: "",
 };
 
 const needsLimit = (t) => t === "LMT" || t === "STP_LMT";
 const needsStop = (t) => t === "STP" || t === "STP_LMT";
+const canProtect = (t) => t === "MKT" || t === "LMT";
 
 /**
- * Trade Console. Buy / Sell place an order exactly as entered (quantity, type, prices, time in force; no bracket) via
- * POST /orders. "Signal through a strategy" sends a BUY/SELL command the way an alert would: the strategy sizes the
+ * Trade Console. Buy / Sell place an order exactly as entered (quantity, type, prices, time in force) via POST
+ * /orders; a MKT or LMT order may carry a stop-loss (and take profit), which sends it as a protected bracket. "Signal through a strategy" sends a BUY/SELL command the way an alert would: the strategy sizes the
  * order and adds take-profit / stop-loss. The rest close positions or cancel orders.
  */
 export default function TradeConsole({ onResult }) {
@@ -39,6 +40,7 @@ export default function TradeConsole({ onResult }) {
   const commands = COMMANDS.filter(([, , adminOnly]) => isAdmin || !adminOnly);
 
   const isOrder = command === "BUY" || command === "SELL";
+  const protect = isOrder && canProtect(form.orderType) && (form.stopLoss !== "" || form.takeProfit !== "");
   const symbol = form.symbol.trim();
   const qty = Number(form.quantity);
 
@@ -47,6 +49,21 @@ export default function TradeConsole({ onResult }) {
     if (!(qty > 0) || !Number.isInteger(qty)) return "Enter a whole number of shares";
     if (needsLimit(form.orderType) && !(Number(form.limitPrice) > 0)) return "Enter a limit price";
     if (needsStop(form.orderType) && !(Number(form.stopPrice) > 0)) return "Enter a stop price";
+    if (protect) {
+      const sl = Number(form.stopLoss);
+      const tp = form.takeProfit === "" ? null : Number(form.takeProfit);
+      const lmt = form.orderType === "LMT" ? Number(form.limitPrice) : null;
+      const buy = command === "BUY";
+      if (form.stopLoss === "") return "A take profit needs a stop-loss too";
+      if (!(sl > 0) || (tp !== null && !(tp > 0))) return "Stop-loss and take profit must be above 0";
+      const wrongSide = (p) => p !== null && (buy ? sl >= p : sl <= p);
+      if (wrongSide(lmt) || wrongSide(tp)) {
+        return `The stop-loss must be ${buy ? "below" : "above"} the limit and take-profit prices`;
+      }
+      if (lmt !== null && tp !== null && (buy ? tp <= lmt : tp >= lmt)) {
+        return `The take profit must be ${buy ? "above" : "below"} the limit price`;
+      }
+    }
     return null;
   };
   const problem =
@@ -59,7 +76,9 @@ export default function TradeConsole({ onResult }) {
   const describeOrder = () => {
     const price = [needsStop(form.orderType) && `stop ${form.stopPrice}`, needsLimit(form.orderType) && `limit ${form.limitPrice}`]
       .filter(Boolean).join(", ");
-    return `${command} ${qty} ${symbol} ${form.orderType}${price ? ` (${price})` : ""} ${form.tif}`;
+    const bracket = protect
+      ? `, stop-loss ${form.stopLoss}${form.takeProfit !== "" ? `, take profit ${form.takeProfit}` : ""}` : "";
+    return `${command} ${qty} ${symbol} ${form.orderType}${price ? ` (${price})` : ""} ${form.tif}${bracket}`;
   };
 
   const submit = async () => {
@@ -82,6 +101,8 @@ export default function TradeConsole({ onResult }) {
           limitPrice: needsLimit(form.orderType) ? Number(form.limitPrice) : null,
           stopPrice: needsStop(form.orderType) ? Number(form.stopPrice) : null,
           strategy: form.strategy || null,
+          stopLossPrice: protect ? Number(form.stopLoss) : null,
+          takeProfitPrice: protect && form.takeProfit !== "" ? Number(form.takeProfit) : null,
         });
         return `Order ${o.brokerOrderId} saved (${o.status}); it is being sent to IB — follow it on the Orders tab.`;
       });
@@ -123,8 +144,10 @@ export default function TradeConsole({ onResult }) {
     <div className="panel">
       <h3 style={{ marginTop: 0 }}>Trade Console</h3>
       <div className="muted" style={{ fontSize: 12, marginBottom: 12 }}>
-        {isOrder && "Sent to IB exactly as entered — no strategy sizing and no take-profit / stop-loss. The strategy is "
-          + "optional: it labels the order, and a kill switch or a stopped strategy can refuse it."}
+        {isOrder && "Sent to IB as entered, with no strategy sizing. Add a stop-loss (and optionally a take profit) to a "
+          + "MKT or LMT order to send it as a bracket: both stay working (GTC) until one fills. Without a stop-loss the "
+          + "engine's stop check warns that the position is unprotected. The strategy is optional: it labels the order, "
+          + "and a kill switch or a stopped strategy can refuse it."}
         {command === "SIGNAL" && "Handled like an alert: the strategy sizes the order (max amount ÷ price), picks the "
           + "order type and adds the take-profit / stop-loss bracket. Opening needs a flat position."}
         {command === "CLOSE" && "Cancels the symbol's working orders, then closes the whole position at market."}
@@ -179,6 +202,21 @@ export default function TradeConsole({ onResult }) {
                 <input type="number" step="any" style={{ width: "100%" }} value={form.limitPrice}
                        onChange={(e) => upd("limitPrice", e.target.value)} />
               </div>
+            )}
+            {canProtect(form.orderType) && (
+              <>
+                <div>
+                  <label>Stop-loss <span className="muted" style={{ textTransform: "none" }}>(recommended)</span></label>
+                  <input type="number" step="any" style={{ width: "100%" }} value={form.stopLoss}
+                         placeholder={command === "BUY" ? "below entry" : "above entry"}
+                         onChange={(e) => upd("stopLoss", e.target.value)} />
+                </div>
+                <div>
+                  <label>Take profit <span className="muted" style={{ textTransform: "none" }}>(optional)</span></label>
+                  <input type="number" step="any" style={{ width: "100%" }} value={form.takeProfit}
+                         onChange={(e) => upd("takeProfit", e.target.value)} />
+                </div>
+              </>
             )}
             <div>
               <label>Time in force</label>
