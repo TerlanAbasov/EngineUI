@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { execApi, IB_ORDER_TYPES, POSITION_TYPES, STRATEGY_TYPES } from "../../api/executionClient";
 import { usePolling } from "../../hooks/usePolling";
 import { useAuth } from "../../context/AuthContext";
@@ -100,6 +100,12 @@ function StrategyForm({ initial, onSave, onCancel }) {
   const [error, setError] = useState(null);
   const upd = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const editing = !!initial.id;
+  const panelRef = useRef(null);
+  // the form opens above the table: bring it into view, and put the cursor in its first field
+  useEffect(() => {
+    panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    panelRef.current?.querySelector("input:not([disabled]), select")?.focus({ preventScroll: true });
+  }, [initial]);
 
   const save = async () => {
     setBusy(true);
@@ -141,8 +147,12 @@ function StrategyForm({ initial, onSave, onCancel }) {
   );
 
   return (
-    <div className="panel" style={{ background: "var(--panel2)" }}>
-      <h3 style={{ marginTop: 0 }}>{editing ? `Edit ${initial.name}` : "New strategy"}</h3>
+    <div className="panel" ref={panelRef} style={{ background: "var(--panel2)", scrollMarginTop: 16 }}
+         onKeyDown={(e) => e.key === "Escape" && onCancel()}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+        <h3 style={{ margin: 0 }}>{editing ? `Edit ${initial.name}` : "New strategy"}</h3>
+        <button className="secondary xs" onClick={onCancel} title="Close (Esc)">✕</button>
+      </div>
       <div className="banner">
         Alerts and DecisionEngine find a strategy by its <b>exact name</b>, so the name can't change later.
         Quantity = max position amount ÷ bar high. A limit BUY is placed at close × buy ceiling, a limit SELL at
@@ -244,13 +254,18 @@ export default function StrategiesPanel({ onResult }) {
         {error && <div className="banner warn">{error}</div>}
         <div className="table-scroll" style={{ marginTop: 10 }}>
           <table>
-            <thead><tr><th>Name</th><th>Status</th><th>Source</th><th>Position</th><th>Max amount</th><th>Buy / Sell</th><th>TP / SL</th><th>Entries</th><th>Fills</th><th>Realized</th><th>Commission</th>{isAdmin && <th />}</tr></thead>
+            <thead><tr><th className="sticky-left">Name</th><th>Status</th><th>Source</th><th>Position</th><th>Max amount</th><th>Buy / Sell</th><th>TP / SL</th><th>Entries</th><th>Fills</th><th>Realized</th><th>Commission</th>{isAdmin && <th className="sticky-right">Actions</th>}</tr></thead>
             <tbody>
               {(data || []).map((s) => {
                 const st = statsById.get(s.id);
                 return (
-                  <tr key={s.id}>
-                    <td style={{ textAlign: "left" }}><b>{s.name}</b>{s.description && <div className="muted" style={{ fontSize: 11 }}>{s.description}</div>}</td>
+                  <tr key={s.id} className={editing?.id === s.id ? "row-editing" : undefined}>
+                    <td className="sticky-left strategy-name">
+                      {isAdmin && s.status !== "DELETED"
+                        ? <button className="link" onClick={() => setEditing({ ...s })} title="Edit">{s.name}</button>
+                        : <b>{s.name}</b>}
+                      {s.description && <div className="muted ellipsis" title={s.description}>{s.description}</div>}
+                    </td>
                     <td><StatusPill value={s.status} /></td>
                     <td>{s.type}</td><td>{s.positionType}</td><td>{num(s.maxPositionAmount)}</td>
                     <td>{s.buyOrderType} ×{s.buyLimitCeiling} / {s.sellOrderType} ×{s.sellLimitFloor}</td>
@@ -260,11 +275,22 @@ export default function StrategiesPanel({ onResult }) {
                     <td className={pnlCls(st?.realizedPnl)}>{st ? num(st.realizedPnl) : "–"}</td>
                     <td>{st ? num(st.commission) : "–"}</td>
                     {isAdmin && (
-                      <td style={{ whiteSpace: "nowrap" }}>
-                        {s.status !== "DELETED" && <button className="secondary xs" onClick={() => setEditing({ ...s })}>Edit</button>}{" "}
-                        {s.status === "ACTIVE" && <button className="secondary xs" onClick={() => setStatus(s, "STOPPED")}>Stop</button>}
-                        {s.status !== "ACTIVE" && <button className="secondary xs" onClick={() => setStatus(s, "ACTIVE")}>Activate</button>}{" "}
-                        {s.status !== "DELETED" && <button className="secondary xs danger" onClick={() => setStatus(s, "DELETED")}>Delete</button>}
+                      <td className="sticky-right">
+                        <div className="row-actions">
+                          {s.status !== "DELETED" && (
+                            <button className="secondary xs icon" onClick={() => setEditing({ ...s })}
+                                    title={`Edit ${s.name}`} aria-label={`Edit ${s.name}`}>✎ Edit</button>
+                          )}
+                          {s.status === "ACTIVE"
+                            ? <button className="secondary xs icon" onClick={() => setStatus(s, "STOPPED")}
+                                      title="Stop: refuse new entries" aria-label={`Stop ${s.name}`}>⏸</button>
+                            : <button className="secondary xs icon" onClick={() => setStatus(s, "ACTIVE")}
+                                      title="Activate" aria-label={`Activate ${s.name}`}>▶</button>}
+                          {s.status !== "DELETED" && (
+                            <button className="secondary xs icon danger" onClick={() => setStatus(s, "DELETED")}
+                                    title="Delete" aria-label={`Delete ${s.name}`}>🗑</button>
+                          )}
+                        </div>
                       </td>
                     )}
                   </tr>
