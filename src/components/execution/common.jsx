@@ -19,7 +19,7 @@ export async function report(onResult, label, action) {
     const r = await action();
     const message = typeof r === "string" ? r
       : r?.message ?? (Array.isArray(r?.results) ? r.results.join("\n") : r?.actions ? r.actions.join("\n") : "Done");
-    const ok = !(r && r.status && r.status !== "ACCEPTED");
+    const ok = !(r && r.status && r.status !== "ACCEPTED" && r.status !== "IGNORED"); // IGNORED: already held, nothing to do
     onResult({ label, message, ok });
     return r;
   } catch (e) {

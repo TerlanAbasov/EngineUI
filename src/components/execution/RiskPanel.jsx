@@ -17,6 +17,76 @@ const ACTION_HELP = {
 
 const orNull = (v) => (v === "" || v == null ? null : v);
 
+/** "15:55 ET (19:55 your time)" for an ISO instant. */
+const etTime = (iso) => {
+  if (!iso) return "–";
+  const d = new Date(iso);
+  const opts = { hour: "2-digit", minute: "2-digit", hour12: false };
+  const et = d.toLocaleTimeString("en-GB", { ...opts, timeZone: "America/New_York" });
+  const day = d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "America/New_York" });
+  return `${day} ${et} ET (${d.toLocaleTimeString("en-GB", opts)} your time)`;
+};
+
+/** On/off for closing every stock position shortly before the regular close (ExecutionEngine does it). */
+function EndOfDayClose({ onResult }) {
+  const { isAdmin } = useAuth();
+  const { data, error, reload } = usePolling(execApi.endOfDayClose, 30000);
+  const [minutes, setMinutes] = useState(null);
+  const [busy, setBusy] = useState(false);
+  if (!data) return <div className="panel">{error ? <span className="neg">End-of-day close: {error}</span> : <span className="muted">Loading…</span>}</div>;
+
+  const shown = minutes ?? String(data.minutesBeforeClose);
+  const save = async (enabled) => {
+    const m = Number(String(shown).trim());
+    if (!Number.isInteger(m) || m < 1 || m > 60) { onResult({ label: "End-of-day close", message: "Minutes before the close must be a whole number from 1 to 60", ok: false }); return; }
+    if (enabled && !data.enabled && !window.confirm(
+      `Every open stock position will be closed at market ${m} min before the regular close (today ${etTime(data.regularCloseAt && new Date(new Date(data.regularCloseAt).getTime() - m * 60000).toISOString())}), and no new position opens after that until the next trading day. Switch it on?`)) return;
+    setBusy(true);
+    await report(onResult, `End-of-day close ${enabled ? "ON" : "OFF"}`, async () => {
+      const r = await execApi.saveEndOfDayClose({ enabled, minutesBeforeClose: m });
+      return r.enabled ? `On: positions close ${etTime(r.closeAt)}` : "Off: positions may be held overnight";
+    });
+    setMinutes(null);
+    setBusy(false);
+    reload();
+  };
+  const dirty = minutes != null && minutes !== String(data.minutesBeforeClose);
+
+  return (
+    <div className="panel">
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+        <h3 style={{ margin: 0 }}>🌙 End-of-day close</h3>
+        <span className={`pill ${data.enabled ? "good" : "neutral"} big`}>{data.enabled ? "ON" : "OFF"}</span>
+      </div>
+      <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
+        When on, ExecutionEngine closes every open stock position at market shortly before the regular close (half-days included,
+        from IB), cancelling their stops and targets, and refuses new entries until the next trading day. Exits still go through.
+        Switch it on for days you don't want to hold anything overnight.
+        {!isAdmin && " Changing it needs the ADMIN role."}
+      </div>
+      {error && <div className="banner warn">{error}</div>}
+      <div style={{ display: "flex", gap: 14, alignItems: "flex-end", flexWrap: "wrap", marginTop: 10 }}>
+        <Field label="Minutes before the close">
+          <input style={{ width: 90 }} inputMode="numeric" value={shown} disabled={!isAdmin || busy}
+                 onChange={(e) => setMinutes(e.target.value)} />
+        </Field>
+        {isAdmin && (
+          <>
+            <button disabled={busy} onClick={() => save(!data.enabled)} className={data.enabled ? "secondary" : ""}>
+              {busy ? "…" : data.enabled ? "Switch off" : "Switch on"}
+            </button>
+            {data.enabled && dirty && <button className="secondary xs" disabled={busy} onClick={() => save(true)}>Save minutes</button>}
+          </>
+        )}
+      </div>
+      <div style={{ fontSize: 12.5, marginTop: 10, display: "grid", gap: 3 }}>
+        <div>{data.enabled ? "Positions close" : "Would close"}: <b>{etTime(data.closeAt)}</b> · regular close {etTime(data.regularCloseAt)}</div>
+        <div className="muted">Last closed on {data.lastRunDate || "–"} · changed by {data.updatedBy || "–"} {data.updatedAt ? `at ${fmtTs(data.updatedAt)}` : ""}</div>
+      </div>
+    </div>
+  );
+}
+
 function KillSwitchForm({ initial, onSave, onCancel }) {
   const [form, setForm] = useState(initial);
   const [error, setError] = useState(null);
@@ -109,6 +179,7 @@ export default function RiskPanel({ onResult }) {
 
   return (
     <div style={{ display: "grid", gap: 14, gridTemplateColumns: "minmax(0, 1fr)" }}>
+      <EndOfDayClose onResult={onResult} />
       {editing && <KillSwitchForm initial={editing} onSave={save} onCancel={() => setEditing(null)} />}
       <div className="panel">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
