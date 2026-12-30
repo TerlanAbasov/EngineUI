@@ -16,6 +16,7 @@ export default function AutoTradeStatus({ status, error, onChanged }) {
   }
   const s = status.settings;
   const last = status.lastRun;
+  const session = status.session;
 
   const change = async (action, okText) => {
     setBusy(true); setMsg(null);
@@ -74,6 +75,16 @@ export default function AutoTradeStatus({ status, error, onChanged }) {
           <div className={`v ${s.enabled ? "pos" : ""}`}>{s.enabled ? (status.running ? "checking…" : "watching") : "off"}</div>
           {s.enabled && s.enabledSince && <div className="sub">since {fmtDateTime(s.enabledSince)}</div>}
         </div>
+        {session && (
+          <div className="stat"><div className="k">Trading session</div>
+            <div className={`v ${session.open ? "pos" : ""}`}>{session.mode === "ALWAYS" ? "always" : session.open ? "open" : "closed"}</div>
+            {session.windowStart && (
+              <div className="sub">{session.open ? `until ${fmtDateTime(session.windowEnd)}` : `opens ${fmtDateTime(session.windowStart)}`}</div>
+            )}
+            {session.heldSinceLastOpen > 0 && <div className="sub">{plural(session.heldSinceLastOpen, "signal")} held</div>}
+            {!session.hoursFromIb && session.mode !== "ALWAYS" && <div className="sub neg">weekday hours: IB calendar unavailable</div>}
+          </div>
+        )}
         <div className="stat"><div className="k">Looks for new bars</div><div className="v">every {status.checkEverySeconds} s</div>
           <div className="sub">each timeframe only when its bar is due</div>
         </div>
@@ -82,7 +93,7 @@ export default function AutoTradeStatus({ status, error, onChanged }) {
         </div>
         <div className="stat"><div className="k">Signals found</div><div className="v">{last ? last.flips : "—"}</div><div className="sub">last activity</div></div>
         <div className="stat"><div className="k">Sent</div><div className={`v ${last && last.sent > 0 ? "pos" : ""}`}>{last ? last.sent : "—"}</div>
-          {last && last.skipped > 0 && <div className="sub">{last.skipped} held back (over the limit)</div>}
+          {last && last.skipped > 0 && <div className="sub">{last.skipped} held back (outside the session or over the limit)</div>}
         </div>
         <div className="stat"><div className="k">Refused / no answer</div><div className={`v ${trouble > 0 ? "neg" : ""}`}>{last ? trouble : "—"}</div>
           {last && <div className="sub">{last.rejected} refused · {last.failed} no answer</div>}
