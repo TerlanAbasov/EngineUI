@@ -134,6 +134,11 @@ export const execApi = {
   setStrategyStatus: (id, status) => post(`/strategies/${id}/status`, { status }),
   deleteStrategy: (id) => del(`/strategies/${id}`),
 
+  // end-of-day close: { enabled, minutesBeforeClose, closeAt, regularCloseAt, lastRunDate, updatedBy, updatedAt }
+  endOfDayClose: () => get("/end-of-day-close"),
+  // { enabled, minutesBeforeClose } (ADMIN)
+  saveEndOfDayClose: (body) => put("/end-of-day-close", body),
+
   // kill switches
   killSwitches: () => get("/kill-switches"),
   createKillSwitch: (body) => post("/kill-switches", body),
