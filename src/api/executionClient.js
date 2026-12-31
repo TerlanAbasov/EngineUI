@@ -134,6 +134,12 @@ export const execApi = {
   setStrategyStatus: (id, status) => post(`/strategies/${id}/status`, { status }),
   deleteStrategy: (id) => del(`/strategies/${id}`),
 
+  // runtime parameters (app_param, scope EXECUTION): [{ key, value, defaultValue, overridden, kind, min, max, description, updatedBy, updatedAt }]
+  params: () => get("/params"),
+  // ADMIN; answers the updated parameter, or 400 {message} when the value isn't valid
+  setParam: (key, value) => put(`/params/${encodeURIComponent(key)}`, { value }),
+  resetParam: (key) => post(`/params/${encodeURIComponent(key)}/reset`),
+
   // end-of-day close: { enabled, minutesBeforeClose, closeAt, regularCloseAt, lastRunDate, updatedBy, updatedAt }
   endOfDayClose: () => get("/end-of-day-close"),
   // { enabled, minutesBeforeClose } (ADMIN)
