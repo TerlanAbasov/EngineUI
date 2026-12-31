@@ -86,6 +86,12 @@ function ParamRow({ param, isAdmin, onSave, onReset }) {
                      onKeyDown={(e) => e.key === "Enter" && dirty && save()} />
             )}
             {dirty && <button className="xs" disabled={busy} onClick={save}>{busy ? "…" : "Save"}</button>}
+            {!dirty && !param.overridden && draft.trim() !== "" && (
+              <button className="secondary xs" disabled={busy} onClick={save}
+                      title="Write this value into app_param, so it no longer depends on the server's configuration">
+                {busy ? "…" : "Save to table"}
+              </button>
+            )}
             {dirty && <button className="secondary xs" disabled={busy} onClick={() => { setDraft(param.value ?? ""); setError(null); }}>Undo</button>}
           </div>
         ) : (
@@ -146,6 +152,28 @@ function EngineParams({ engine, isAdmin, filter }) {
   const q = filter.trim().toLowerCase();
   const shown = (params || []).filter((p) => !q || p.key.toLowerCase().includes(q) || (p.description || "").toLowerCase().includes(q));
   const overridden = (params || []).filter((p) => p.overridden).length;
+  // Defaults with a value that have no row yet (an empty default needs no row: empty is what the code has too)
+  const unstored = (params || []).filter((p) => !p.overridden && (p.value ?? "") !== "");
+  const [storing, setStoring] = useState(false);
+  const [failures, setFailures] = useState([]);
+  const storeAll = async () => {
+    const list = unstored.map((p) => `${p.key} = ${p.value}`).join("\n");
+    if (!window.confirm(`Write these ${unstored.length} values into the table? Nothing changes in use; afterwards they no longer depend on the configuration files.\n\n${list}`)) return;
+    setStoring(true);
+    setNote(null);
+    const failed = [];
+    for (const p of unstored) {
+      try {
+        replace(await engine.set(p.key, p.value));
+      } catch (e) {
+        failed.push(`${p.key}: ${e.message}`);
+      }
+    }
+    setStoring(false);
+    setFailures(failed);
+    if (failed.length) setNote(`${unstored.length - failed.length} of ${unstored.length} values stored in the table`);
+    else setNote(`${unstored.length} values stored in the table`);
+  };
 
   return (
     <div className="panel">
@@ -153,12 +181,19 @@ function EngineParams({ engine, isAdmin, filter }) {
         <h2 style={{ margin: 0 }}>{engine.title}</h2>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
           {params && <span className="muted" style={{ fontSize: 12 }}>{params.length} parameters · {overridden} overridden</span>}
+          {isAdmin && unstored.length > 0 && (
+            <button className="secondary xs" disabled={storing} onClick={storeAll}
+                    title="Write every value still coming from code or configuration into app_param">
+              {storing ? "Storing…" : `Save all ${unstored.length} defaults to table`}
+            </button>
+          )}
           <button className="secondary xs" onClick={load}>Refresh</button>
         </div>
       </div>
       <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>{engine.hint}</div>
       {error && <div className="banner warn" style={{ marginTop: 10 }}>{engine.title} is not answering: {error}</div>}
       {note && <div className="banner" style={{ marginTop: 10 }}>✓ {note}. It applies without a restart.</div>}
+      {failures.length > 0 && <div className="banner warn" style={{ marginTop: 10 }}>Not stored: {failures.join("; ")}</div>}
       {!params && !error && <div className="muted" style={{ marginTop: 10 }}>Loading…</div>}
       {params && (
         <div className="table-scroll" style={{ marginTop: 10 }}>
