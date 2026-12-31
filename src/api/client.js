@@ -59,6 +59,13 @@ const queryString = (params) => {
 };
 
 export const api = {
+  // DecisionEngine's runtime parameters (app_param, scope DECISION); same shape as execApi.params(). Empty fields
+  // (min, max, updatedBy…) are left out of the JSON.
+  params: () => req("/params"),
+  // ADMIN; 400 {error} when the value isn't valid for the key
+  setParam: (key, value) =>
+    req(`/params/${encodeURIComponent(key)}`, { method: "PUT", body: JSON.stringify({ value }) }),
+  resetParam: (key) => req(`/params/${encodeURIComponent(key)}/reset`, { method: "POST" }),
   // Auth — /api/auth/* (login is the only call that works without a token) and the ADMIN-only /api/users/*
   login: (username, password) => req("/auth/login", { method: "POST", body: JSON.stringify({ username, password }) }),
   me: () => req("/auth/me"),

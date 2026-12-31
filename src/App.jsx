@@ -11,6 +11,7 @@ import AutoTrading from "./components/AutoTrading";
 import LiveMonitor from "./components/live/LiveMonitor";
 import AccountPanel from "./components/AccountPanel";
 import MarketDataSettings from "./components/MarketDataSettings";
+import ParametersPage from "./components/ParametersPage";
 import { LOGO } from "./components/brand";
 import { useAuth } from "./context/AuthContext";
 
@@ -44,6 +45,9 @@ const ICONS = {
   marketdata: (
     <svg {...ICON_PROPS}><ellipse cx="12" cy="5.5" rx="7.5" ry="2.8" /><path d="M4.5 5.5v6.5c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8V5.5" /><path d="M4.5 12v6.5c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8V12" /></svg>
   ),
+  parameters: (
+    <svg {...ICON_PROPS}><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></svg>
+  ),
   account: (
     <svg {...ICON_PROPS}><circle cx="12" cy="8.5" r="4" /><path d="M4.5 20.5c1.2-3.8 4-5.6 7.5-5.6s6.3 1.8 7.5 5.6" /></svg>
   ),
@@ -61,6 +65,7 @@ const TABS = [
   ["scanner", "Scanner", "Research"],
   ["account", "Account", "Settings"],
   ["marketdata", "Market Data", "Settings"],
+  ["parameters", "Parameters", "Settings"],
 ];
 
 // Phones: these sit in the bottom bar; everything else (and log out) is under "More".
@@ -146,6 +151,7 @@ export default function App() {
           {tab === "execution" && <ExecutionConsole />}
           {tab === "account" && <AccountPanel />}
           {tab === "marketdata" && <MarketDataSettings onSaved={loadSource} />}
+          {tab === "parameters" && <ParametersPage />}
         </div>
       </div>
 
